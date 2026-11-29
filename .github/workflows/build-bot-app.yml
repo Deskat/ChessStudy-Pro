@@ -52,6 +52,19 @@ jobs:
           Copy-Item "desktop/STOCKFISH-NOTICE.txt" (Join-Path $target "NOTICE.txt") -Force
           Get-ChildItem -Path $target -File | Select-Object Name,Length
 
+      - name: Download Lichess board sound effects
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = Join-Path $env:GITHUB_WORKSPACE "sounds/lichess"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          $base = "https://raw.githubusercontent.com/lichess-org/lila/master/public/sound/sfx"
+          foreach ($name in @("Move", "Capture", "Check", "GenericNotify")) {
+            Invoke-WebRequest -Uri "$base/$name.mp3" -OutFile (Join-Path $target "$name.mp3")
+          }
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/lichess-org/lila/master/LICENSE" -OutFile (Join-Path $target "AGPL-3.0-or-later.txt")
+          Get-ChildItem -Path $target -File | Select-Object Name,Length
+
       - name: Prepare app icon
         shell: pwsh
         run: |
