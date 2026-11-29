@@ -1,0 +1,41 @@
+<Application x:Class="ChessStudyPro.Native.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="AppBackground" Color="#101720"/>
+        <SolidColorBrush x:Key="PanelBackground" Color="#182330"/>
+        <SolidColorBrush x:Key="PanelBorder" Color="#2B3A4B"/>
+        <SolidColorBrush x:Key="Accent" Color="#7AB88A"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#F3F6F8"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#A8B4C0"/>
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="#F3F6F8"/>
+            <Setter Property="Background" Value="#2B3A4B"/>
+            <Setter Property="BorderBrush" Value="#3A4D60"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+        <Style TargetType="{x:Type TextBox}">
+            <Setter Property="Foreground" Value="#F3F6F8"/>
+            <Setter Property="Background" Value="#111A24"/>
+            <Setter Property="BorderBrush" Value="#3A4D60"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="CaretBrush" Value="#F3F6F8"/>
+        </Style>
+        <Style TargetType="{x:Type ComboBox}">
+            <Setter Property="Foreground" Value="#F3F6F8"/>
+            <Setter Property="Background" Value="#243343"/>
+            <Setter Property="BorderBrush" Value="#3A4D60"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="Margin" Value="0,4,0,9"/>
+        </Style>
+        <Style TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="#DCE4EB"/>
+            <Setter Property="Margin" Value="0,5"/>
+        </Style>
+    </Application.Resources>
+</Application>
