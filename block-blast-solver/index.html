@@ -146,29 +146,37 @@ function makeFeature(data,w,h,project,r,c){
  return [mean/255,(max-min)/255,Math.sqrt(variance)/255,sat];
 }
 function classifyBoard(){
- const data=state.imageData.data,w=state.workCanvas.width,h=state.workCanvas.height,project=boardProjector(state.board),f=[];
- for(let r=0;r<8;r++)for(let c=0;c<8;c++)f.push(makeFeature(data,w,h,project,r,c));
- const score=f.map(x=>x[0]+x[1]*.72+x[2]*.65+x[3]*.20);
- let lo=0,hi=0;
- for(let i=1;i<score.length;i++){if(score[i]<score[lo])lo=i;if(score[i]>score[hi])hi=i;}
- let cent=[score[lo],score[hi]],labels=new Array(score.length).fill(0);
+ const data=state.imageData.data,w=state.workCanvas.width,h=state.workCanvas.height,project=boardProjector(state.board),features=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)features.push(makeFeature(data,w,h,project,r,c));
+ // Robust two-cluster estimate. Unlike plain 2-means, this does not force every
+ // unusually bright/textured empty cell to become occupied.
+ const score=features.map(x=>x[0]+x[1]*.72+x[2]*.65+x[3]*.20);
+ const sorted=score.slice().sort((a,b)=>a-b);
+ const median=sorted[32],lower=sorted.slice(0,48);
+ const medLower=lower[24];
+ const deviations=lower.map(v=>Math.abs(v-medLower)).sort((a,b)=>a-b);
+ const mad=deviations[24]||0;
+ let lo=sorted[0],hi=sorted[63],labels=new Array(64).fill(0);
  for(let it=0;it<24;it++){
-  let sums=[0,0],counts=[0,0];
-  for(let i=0;i<score.length;i++){
-   const k=Math.abs(score[i]-cent[1])<Math.abs(score[i]-cent[0])?1:0;
+  const sums=[0,0],counts=[0,0];
+  for(let i=0;i<64;i++){
+   const k=Math.abs(score[i]-hi)<Math.abs(score[i]-lo)?1:0;
    labels[i]=k;sums[k]+=score[i];counts[k]++;
   }
-  for(let k=0;k<2;k++)if(counts[k])cent[k]=sums[k]/counts[k];
+  if(counts[0])lo=sums[0]/counts[0];
+  if(counts[1])hi=sums[1]/counts[1];
  }
- const stats=[0,1].map(k=>{
-  const vals=score.filter((v,i)=>labels[i]===k);
-  return {count:vals.length,mean:vals.length?vals.reduce((a,v)=>a+v,0)/vals.length:0};
- });
- const occupied=stats[1].mean>stats[0].mean?1:0;
- const gap=Math.abs(stats[1].mean-stats[0].mean);
- state.grid=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>labels[r*8+c]===occupied));
+ const low=Math.min(lo,hi),high=Math.max(lo,hi),gap=high-low;
+ // The empty-cell population supplies the noise floor. Require a clear
+ // margin above it; weak one-cell outliers caused by shadows/wood grain vanish.
+ const cutoff=Math.max(medLower+Math.max(3.4*mad,.045),low+gap*.34);
+ const strongGap=gap>=Math.max(.075,4.2*mad);
+ state.grid=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>{
+  const i=r*8+c;
+  return strongGap && score[i]>cutoff && labels[i]===(hi>lo?1:0);
+ }));
  $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';
- return gap;
+ return strongGap?gap:0;
 }
 function buildIntegral(){const w=state.workCanvas.width,h=state.workCanvas.height,d=state.imageData.data,sz=(w+1)*(h+1),sum=[new Float64Array(sz),new Float64Array(sz),new Float64Array(sz)];for(let y=1;y<=h;y++){let row=[0,0,0];for(let x=1;x<=w;x++){const i=((y-1)*w+(x-1))*4,k=y*(w+1)+x,up=(y-1)*(w+1)+x;for(let ch=0;ch<3;ch++){row[ch]+=d[i+ch];sum[ch][k]=sum[ch][up]+row[ch];}}}return {w,h,sum};}
 function rectAvg(I,x,y,rad){x=Math.round(x);y=Math.round(y);const x1=clamp(x-rad,0,I.w-1),x2=clamp(x+rad,0,I.w-1),y1=clamp(y-rad,0,I.h-1),y2=clamp(y+rad,0,I.h-1),W=I.w+1;const area=(x2-x1+1)*(y2-y1+1);return I.sum.map(a=>(a[(y2+1)*W+x2+1]-a[y1*W+x2+1]-a[(y2+1)*W+x1]+a[y1*W+x1])/area);}
