@@ -32,7 +32,7 @@ header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44
   <div class="section-head"><div class="section-title">1. Изображение игры</div><span class="tag">JPEG · PNG · фото</span></div>
   <label class="upload" id="uploadLabel"><span style="font-size:20px">＋</span> Выбрать фото или скриншот<input id="fileInput" type="file" accept="image/*,.heic,.heif" aria-label="Выбрать фото или скриншот"></label>
   <div class="hint" style="text-align:center;margin-top:7px">Фото, скриншоты и изображения из приложения «Файлы»</div>
-  <div id="previewWrap" class="preview-wrap"><canvas id="preview"></canvas><div class="preview-caption">Жёлтая рамка — найденное поле. Зелёным будет отмечен рекомендуемый ход.</div></div>
+  <div id="previewWrap" class="preview-wrap"><canvas id="preview"></canvas><div class="preview-caption">Жёлтая рамка — поле. Зелёные клетки — место постановки; жёлтая рамка вокруг фигуры снизу укажет, какую фигуру выбрать.</div></div>
   <div id="cornerHelp" class="corner-help">Нажми 4 угла рамки поля по часовой стрелке: <b>верхний левый → верхний правый → нижний правый → нижний левый</b>. Это помогает распознать фотографию под наклоном.</div>
   <div id="status" class="status">Загрузи изображение — обработка выполняется прямо на устройстве.</div>
   <div id="imageTools" class="tools-row hidden"><button id="cornerBtn" class="small-btn">Указать 4 угла поля</button><button id="resetFrameBtn" class="small-btn">Авторамка</button></div>
@@ -57,7 +57,7 @@ header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44
 'use strict';
 const $ = id => document.getElementById(id);
 const fileInput=$('fileInput'), preview=$('preview'), previewCtx=preview.getContext('2d',{willReadFrequently:true});
-const state={image:null,sourceCanvas:null,workCanvas:null,imageData:null,board:null,autoBoard:null,grid:Array.from({length:8},()=>Array(8).fill(false)),pieces:[null,null,null],target:null,cornerMode:false,corners:[],lastPlan:null,planPieces:null,planIndex:0,planNodes:0};
+const state={image:null,sourceCanvas:null,workCanvas:null,imageData:null,board:null,autoBoard:null,grid:Array.from({length:8},()=>Array(8).fill(false)),pieces:[null,null,null],target:null,cornerMode:false,corners:[],lastPlan:null,planPieces:null,planIndex:0,planNodes:0,activePiece:null};
 const names=['Первая фигура','Вторая фигура','Третья фигура'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function setStatus(s,type=''){const el=$('status');el.textContent=s;el.className='status '+type;}
@@ -69,6 +69,7 @@ function drawPreview(){if(!state.workCanvas||!state.board)return;const b=state.b
   for(let i=1;i<8;i++){let p1=project(i/8,0),p2=project(i/8,1),p3=project(0,i/8),p4=project(1,i/8);previewCtx.beginPath();previewCtx.moveTo(p1.x,p1.y);previewCtx.lineTo(p2.x,p2.y);previewCtx.moveTo(p3.x,p3.y);previewCtx.lineTo(p4.x,p4.y);previewCtx.strokeStyle='#ffffff95';previewCtx.lineWidth=Math.max(1,preview.width/650);previewCtx.stroke();}
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){if(state.grid[r][c])fillCell(project,r,c,'#35b8e388');}
   if(state.target){previewCtx.lineWidth=2;for(const [r,c] of state.target.cells)fillCell(project,r,c,'#45e59b99','#b9ffda');}
+  if(state.activePiece!==null&&state.pieces[state.activePiece]&&state.pieces[state.activePiece].trayBox){const q=state.pieces[state.activePiece].trayBox;previewCtx.save();previewCtx.strokeStyle='#ffe27a';previewCtx.lineWidth=Math.max(2,preview.width/220);previewCtx.setLineDash([Math.max(4,preview.width/90),Math.max(3,preview.width/130)]);previewCtx.strokeRect(q.x-4,q.y-4,q.w+8,q.h+8);previewCtx.restore();}
   if(state.cornerMode){state.corners.forEach((p,i)=>{previewCtx.beginPath();previewCtx.arc(p.x,p.y,Math.max(7,preview.width/55),0,Math.PI*2);previewCtx.fillStyle='#ffda65';previewCtx.fill();previewCtx.fillStyle='#18202a';previewCtx.font=`bold ${Math.max(10,preview.width/35)}px sans-serif`;previewCtx.textAlign='center';previewCtx.textBaseline='middle';previewCtx.fillText(String(i+1),p.x,p.y);});}
   previewCtx.restore();}
 function cellPolygon(project,r,c){return [project(c/8,r/8),project((c+1)/8,r/8),project((c+1)/8,(r+1)/8),project(c/8,(r+1)/8)];}
@@ -151,14 +152,14 @@ function detectPieces(){
    const contrast=Math.hypot(patch[0]-base[0],patch[1]-base[1],patch[2]-base[2]);
    if(contrast>cellThreshold)cells.push([r,c]);
   }
-  const piece=normalizePiece({cells,w:cols,h:rows,confidence:cells.length});
+  const piece=normalizePiece({cells,w:cols,h:rows,confidence:cells.length,slot,trayBox:{x:minX,y:minY,w:bw,h:bh}});
   pieces.push(piece&&piece.cells.length<=25?piece:null);
  }
  state.pieces=pieces;
  return pieces;
 }
-function renderBoard(){const el=$('boardEditor');el.innerHTML='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const b=document.createElement('button');b.type='button';b.className='cell'+(state.grid[r][c]?' filled':'')+(state.target&&state.target.cells.some(x=>x[0]===r&&x[1]===c)?' target':'');b.setAttribute('aria-label',`Строка ${r+1}, столбец ${c+1}, ${state.grid[r][c]?'занято':'свободно'}`);b.addEventListener('click',()=>{state.grid[r][c]=!state.grid[r][c];state.target=null;$('result').classList.remove('show');renderBoard();drawPreview();});el.appendChild(b);} $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';}
-function normalizePiece(p){if(!p||!p.cells||!p.cells.length)return null;const mr=Math.min(...p.cells.map(x=>x[0])),mc=Math.min(...p.cells.map(x=>x[1]));const cells=p.cells.map(([r,c])=>[r-mr,c-mc]);return {cells,w:Math.max(...cells.map(x=>x[1]))+1,h:Math.max(...cells.map(x=>x[0]))+1,confidence:p.confidence};}
+function renderBoard(){const el=$('boardEditor');el.innerHTML='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const b=document.createElement('button');b.type='button';b.className='cell'+(state.grid[r][c]?' filled':'')+(state.target&&state.target.cells.some(x=>x[0]===r&&x[1]===c)?' target':'');b.setAttribute('aria-label',`Строка ${r+1}, столбец ${c+1}, ${state.grid[r][c]?'занято':'свободно'}`);b.addEventListener('click',()=>{state.grid[r][c]=!state.grid[r][c];state.target=null;state.activePiece=null;state.lastPlan=null;state.planPieces=null;$('result').classList.remove('show');renderBoard();drawPreview();});el.appendChild(b);} $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';}
+function normalizePiece(p){if(!p||!p.cells||!p.cells.length)return null;const mr=Math.min(...p.cells.map(x=>x[0])),mc=Math.min(...p.cells.map(x=>x[1]));const cells=p.cells.map(([r,c])=>[r-mr,c-mc]);return {cells,w:Math.max(...cells.map(x=>x[1]))+1,h:Math.max(...cells.map(x=>x[0]))+1,confidence:p.confidence,slot:p.slot,trayBox:p.trayBox||null};}
 function togglePiece(i,r,c){let p=state.pieces[i];if(!p)p={cells:[],w:0,h:0};let cells=p.cells.map(x=>x.slice()),idx=cells.findIndex(x=>x[0]===r&&x[1]===c);if(idx>=0)cells.splice(idx,1);else cells.push([r,c]);state.pieces[i]=normalizePiece({...p,cells});state.target=null;$('result').classList.remove('show');renderPieces();}
 function renderPieces(){const wrap=$('pieces');wrap.innerHTML='';state.pieces.forEach((p,i)=>{const card=document.createElement('div');card.className='piece-card';const title=document.createElement('div');title.className='piece-name';title.textContent=names[i];card.appendChild(title);const meta=document.createElement('div');meta.className='piece-meta';meta.textContent=p?`${p.cells.length} клеток`:'не распознана — отметь вручную';card.appendChild(meta);const grid=document.createElement('div');grid.className='piece-grid';for(let r=0;r<5;r++)for(let c=0;c<5;c++){const b=document.createElement('button');b.type='button';b.className='piece-cell'+(p&&p.cells.some(x=>x[0]===r&&x[1]===c)?' on':'');b.setAttribute('aria-label',`${names[i]}: строка ${r+1}, столбец ${c+1}`);b.addEventListener('click',()=>togglePiece(i,r,c));grid.appendChild(b);}card.appendChild(grid);const hint=document.createElement('div');hint.className='piece-edit-note';hint.textContent='касайся клеток';card.appendChild(hint);wrap.appendChild(card);});$('pieceCount').textContent=state.pieces.filter(Boolean).length+' / 3 распознано';$('solveBtn').disabled=!state.pieces.every(p=>p&&p.cells.length>0);}
 function updateFrameControls(){if(!state.board||state.board.corners)return;const b=state.board,W=state.workCanvas.width,H=state.workCanvas.height;$('xRange').value=b.x/W*100;$('yRange').value=b.y/H*100;$('sRange').value=b.size/W*100;['x','y','s'].forEach(k=>$(k+'Out').textContent=Number($(k+'Range').value).toFixed(1)+'%');}
@@ -219,7 +220,7 @@ function solve(){
   }
  }
  dfs(initial,[],[],0);
- state.lastPlan=best.path;state.planPieces=shapes;state.planIndex=0;state.planNodes=nodes;
+ state.lastPlan=best.path;state.planPieces=shapes;state.planIndex=0;state.planNodes=nodes;state.activePiece=best.path.length?best.path[0].piece:null;
  state.target=best.path.length?{cells:best.path[0].cells}:null;
  renderBoard();drawPreview();showResult(best,nodes);
 }
@@ -235,18 +236,19 @@ function showCurrentMove(){
  const el=$('result'),idx=state.planIndex,move=state.lastPlan&&state.lastPlan[idx];
  el.classList.add('show');
  if(!move){
-  state.target=null;renderBoard();drawPreview();
+  state.target=null;state.activePiece=null;renderBoard();drawPreview();
   el.innerHTML='<div class="result-top"><div class="result-number">✓</div><div><div class="result-main">Все найденные ходы выполнены</div><div class="result-sub">Для продолжения загрузи новый скриншот текущего поля.</div></div></div>';
   return;
  }
- state.target={cells:move.cells};renderBoard();drawPreview();
+ state.target={cells:move.cells};state.activePiece=move.piece;renderBoard();drawPreview();
  const shape=state.planPieces[move.piece],row=move.row+1,col=move.col+1,cells=shape.cells.length,lines=move.lines||0;
- el.innerHTML=`<div class="result-top"><div class="result-number">${idx+1}</div><div><div class="result-main">Следующий ход: фигура ${move.piece+1}</div><div class="result-sub">Поставь ${cells} клеток в подсвеченное зелёным место.</div></div></div>
+ el.innerHTML=`<div class="result-top"><div class="result-number">${idx+1}</div><div><div class="result-main">Следующий ход: фигура ${move.piece+1} (${['слева','по центру','справа'][move.piece]})</div><div class="result-sub">Поставь ${cells} клеток в подсвеченное зелёным место.</div></div></div>
  <div class="result-note">Верхний левый угол: строка <b>${row}</b>, столбец <b>${col}</b>.${lines? ` После постановки очистится линий: <b>${lines}</b>.`:''}</div>
  <p class="result-note">Перетащи эту фигуру в игре на зелёные клетки. Когда поставишь её, вернись сюда и нажми кнопку ниже.</p>
  <button id="confirmMoveBtn" class="primary" type="button">${idx+1<state.lastPlan.length?'Фигуру поставил — следующий ход':'Фигуру поставил — завершить'}</button>
  <button id="recalculateBtn" class="small-btn" type="button" style="width:100%;margin-top:8px">Пересчитать по новому скриншоту</button>
  <div class="result-note">Ход ${idx+1} из ${state.lastPlan.length}. Расчёт: ${state.planNodes.toLocaleString('ru-RU')} вариантов.</div>`;
+ el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function advancePlan(){
  const move=state.lastPlan&&state.lastPlan[state.planIndex];if(!move)return;
