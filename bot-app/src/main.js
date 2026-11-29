@@ -48,19 +48,23 @@ const state = {
   engineReady: false,
   engineBootPromise: null,
   waiters: { uciok: [], readyok: [] },
+  bestMoveWaiters: [],
+  engineSearching: false,
+  botMoveTimer: null,
+  gameVersion: 0,
   dragFrom: null,
   unlisten: []
 };
 
 function setStatus(message, kind = "normal") {
   $("gameStatus").textContent = message;
-  $("engineState").textContent = state.engineReady ? "Stockfish готов" : "Подключение движка";
+  $("engineState").textContent = kind === "error" ? "Ошибка движка" : (state.engineReady ? "Stockfish готов" : "Подключение движка");
   $("engineDot").classList.toggle("ready", state.engineReady);
   $("engineDot").classList.toggle("error", kind === "error");
   $("gameStatus").classList.toggle("status-error", kind === "error");
 }
 
-function waitForToken(token, timeout = 25000) {
+function waitForToken(token, timeout = 12000) {
   return new Promise((resolve, reject) => {
     const entry = {
       resolve,
@@ -95,10 +99,52 @@ async function sendAndWait(command, token) {
   await response;
 }
 
+function waitForBestMove(timeout = 6000) {
+  return new Promise((resolve, reject) => {
+    const entry = {
+      resolve,
+      reject,
+      timer: setTimeout(() => {
+        const index = state.bestMoveWaiters.indexOf(entry);
+        if (index >= 0) state.bestMoveWaiters.splice(index, 1);
+        reject(new Error("Stockfish не подтвердил остановку поиска."));
+      }, timeout)
+    };
+    state.bestMoveWaiters.push(entry);
+  });
+}
+
+function resolveBestMove(line) {
+  const entry = state.bestMoveWaiters.shift();
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  entry.resolve(line);
+}
+
+async function stopBotSearch() {
+  state.pendingBot = false;
+  if (state.botMoveTimer) clearTimeout(state.botMoveTimer);
+  state.botMoveTimer = null;
+  if (!state.engineSearching || !state.engineReady) {
+    state.engineSearching = false;
+    return;
+  }
+  const stopped = waitForBestMove();
+  await sendEngine("stop");
+  await stopped;
+  state.engineSearching = false;
+}
+
 function handleEngineLine(rawLine) {
   const line = String(rawLine || "").trim();
   if (line === "uciok") resolveToken("uciok");
   if (line === "readyok") resolveToken("readyok");
+  if (line.startsWith("bestmove ")) {
+    state.engineSearching = false;
+    if (state.botMoveTimer) clearTimeout(state.botMoveTimer);
+    state.botMoveTimer = null;
+    resolveBestMove(line);
+  }
   if (line.startsWith("bestmove ") && state.pendingBot) {
     state.pendingBot = false;
     const match = line.match(/^bestmove\s+([a-h][1-8][a-h][1-8][qrbn]?)/);
@@ -120,8 +166,17 @@ async function bootEngine() {
     const message = String(event.payload || "Неизвестная ошибка движка");
     setStatus("Stockfish: " + message, "error");
   }));
+  state.unlisten.push(await listen("engine-exit", (event) => {
+    state.engineReady = false;
+    state.pendingBot = false;
+    state.engineSearching = false;
+    if (state.botMoveTimer) clearTimeout(state.botMoveTimer);
+    state.botMoveTimer = null;
+    setStatus(String(event.payload || "Процесс Stockfish завершился."), "error");
+    renderBoard();
+  }));
   await invoke("start_engine");
-  setStatus("Проверка связи с Stockfish…");
+  setStatus("Проверка связи с Stockfish — ожидание ответа UCI…");
   await sendAndWait("uci", "uciok");
   await sendAndWait("isready", "readyok");
   state.engineReady = true;
@@ -481,14 +536,14 @@ function showGameOver(title, message) {
 
 function requestBotMove() {
   if (state.finished || state.pendingBot || state.game.isGameOver()) return;
+  const requestedVersion = state.gameVersion;
   state.pendingBot = true;
-  if (!state.engineReady) setStatus("Stockfish запускается — ответный ход появится после подключения.");
+  if (!state.engineReady) setStatus("Ожидание запуска Stockfish 19…");
   else updateStatusForTurn();
   renderBoard();
   (async () => {
     await state.engineBootPromise;
-    if (state.finished || !state.pendingBot) return;
-    await sendEngine("stop");
+    if (state.finished || !state.pendingBot || requestedVersion !== state.gameVersion) return;
     await sendEngine("setoption name Threads value " + state.settings.threads);
     await sendEngine("setoption name Hash value " + state.settings.hash);
     await sendEngine("setoption name MultiPV value 1");
@@ -506,9 +561,21 @@ function requestBotMove() {
     const timeLeft = state.baseSeconds > 0 ? state.remaining[state.botColor] : 0;
     let thinkingMs = 320 + Math.round((state.elo / 3000) * 1450);
     if (timeLeft > 0) thinkingMs = Math.max(150, Math.min(thinkingMs, Math.floor(timeLeft * 1000 / 18)));
+    state.engineSearching = true;
+    setStatus("Stockfish обдумывает ответный ход…");
+    state.botMoveTimer = setTimeout(() => {
+      if (!state.pendingBot || requestedVersion !== state.gameVersion) return;
+      state.pendingBot = false;
+      setStatus("Stockfish не прислал ответ за 15 секунд. Проверьте подключение движка.", "error");
+      renderBoard();
+    }, 15000);
     await sendEngine("go movetime " + thinkingMs);
   })().catch((error) => {
+    if (requestedVersion !== state.gameVersion) return;
     state.pendingBot = false;
+    if (state.botMoveTimer) clearTimeout(state.botMoveTimer);
+    state.botMoveTimer = null;
+    state.engineSearching = false;
     setStatus("Не удалось получить ход Stockfish: " + error.message, "error");
     renderBoard();
   });
@@ -557,8 +624,14 @@ function resetClock() {
   state.clockStamp = Date.now();
 }
 
-function newGame() {
-  if (state.engineReady) sendEngine("stop").catch(() => {});
+async function newGame() {
+  state.gameVersion += 1;
+  try {
+    await stopBotSearch();
+  } catch (error) {
+    state.engineSearching = false;
+    setStatus("Не удалось корректно остановить предыдущий поиск: " + error.message, "error");
+  }
   const requestedSide = $("sideSelect").value;
   state.playerColor = requestedSide === "random" ? (Math.random() < 0.5 ? "w" : "b") : (requestedSide === "black" ? "b" : "w");
   state.botColor = state.playerColor === "w" ? "b" : "w";
@@ -589,9 +662,9 @@ function newGame() {
 }
 
 async function undoMove() {
-  if (state.pendingBot) {
-    state.pendingBot = false;
-    try { await sendEngine("stop"); } catch {}
+  if (state.pendingBot || state.engineSearching) {
+    state.gameVersion += 1;
+    try { await stopBotSearch(); } catch {}
   }
   if (!state.game.history().length) return;
   $("gameOverOverlay").hidden = true;
