@@ -55,7 +55,62 @@ jobs:
           $publish = Join-Path $env:RUNNER_TEMP "ChessSolo-publish"
           dotnet publish "windows-native/ChessSolo/ChessSolo.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $publish
           if (-not (Test-Path (Join-Path $publish "ChessSolo.exe"))) { throw "ChessSolo.exe was not produced." }
-          if (-not (Test-Path (Join-Path $publish "Engine/stockfish.exe"))) { throw "Stockfish was not copied to the publish directory." }
+
+          # Copy Stockfish and its notices explicitly after publish. This avoids
+          # single-file publish/content-glob differences and preserves the UCI path.
+          $sourceEngine = Join-Path $env:GITHUB_WORKSPACE "windows-native/ChessSolo/Engine"
+          $targetEngine = Join-Path $publish "Engine"
+          New-Item -ItemType Directory -Force -Path $targetEngine | Out-Null
+          Copy-Item -Path (Join-Path $sourceEngine "*") -Destination $targetEngine -Recurse -Force
+          if (-not (Test-Path (Join-Path $targetEngine "stockfish.exe"))) { throw "Stockfish was not copied to the publish directory." }
+
+          # Smoke-test the bundled executable through UCI before packaging.
+          $enginePath = Join-Path $targetEngine "stockfish.exe"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = $enginePath
+          $psi.WorkingDirectory = $targetEngine
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.RedirectStandardInput = $true
+          $psi.RedirectStandardOutput = $true
+          $engineProcess = New-Object System.Diagnostics.Process
+          $engineProcess.StartInfo = $psi
+          if (-not $engineProcess.Start()) { throw "Stockfish failed to start." }
+          try {
+            $engineProcess.StandardInput.WriteLine("uci")
+            $engineProcess.StandardInput.Flush()
+            $uciReady = $false
+            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+              if ($line -eq "uciok") { $uciReady = $true; break }
+            }
+            if (-not $uciReady) { throw "Stockfish did not return uciok." }
+
+            $engineProcess.StandardInput.WriteLine("isready")
+            $engineProcess.StandardInput.Flush()
+            $ready = $false
+            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+              if ($line -eq "readyok") { $ready = $true; break }
+            }
+            if (-not $ready) { throw "Stockfish did not return readyok." }
+
+            $engineProcess.StandardInput.WriteLine("position startpos")
+            $engineProcess.StandardInput.WriteLine("go depth 5")
+            $engineProcess.StandardInput.Flush()
+            $bestMove = $false
+            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+              if ($line -match '^bestmove [a-h][1-8][a-h][1-8][qrbn]?(?: |$)') { $bestMove = $true; break }
+            }
+            if (-not $bestMove) { throw "Stockfish did not return a valid bestmove." }
+            Write-Host "Stockfish UCI smoke test passed."
+          }
+          finally {
+            if (-not $engineProcess.HasExited) {
+              $engineProcess.StandardInput.WriteLine("quit")
+              $engineProcess.StandardInput.Flush()
+              if (-not $engineProcess.WaitForExit(3000)) { $engineProcess.Kill() }
+            }
+            $engineProcess.Dispose()
+          }
 
       - name: Package portable app
         shell: pwsh
