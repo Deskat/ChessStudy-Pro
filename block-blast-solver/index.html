@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Block Solver">
-<meta name="version" content="1.6">
+<meta name="version" content="1.7">
 <title>Block Blast Solver</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#131e2b;--panel2:#172536;--line:#26394d;--text:#f2f6fb;--muted:#91a4b9;--cyan:#5be0e6;--green:#73e2a2;--yellow:#ffd36b;--red:#ff8c8c}
@@ -80,27 +80,27 @@ function homographyFromCorners(c){const uv=[[0,0],[1,0],[1,1],[0,1]],A=[],B=[];f
 function grayscale(data,w,x,y){const i=(Math.round(y)*w+Math.round(x))*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];}
 function detectBoard(data,w,h){
  let best=null;
- const minS=Math.round(w*.80),maxS=Math.round(w*.97),
-       ds=Math.max(3,Math.round(w*.008)),dc=Math.max(3,Math.round(w*.010)),
-       dy=Math.max(3,Math.round(h*.006));
- // Board may start near the top in a cropped screenshot or around the middle
- // when the game HUD is visible. Do not anchor the search to one layout.
+ // Block Blast's board occupies roughly 89% of the screenshot width.
+ // Restricting the search avoids selecting a smaller inner 7×7 patch.
+ const minS=Math.round(w*.865),maxS=Math.round(w*.925),
+       ds=Math.max(2,Math.round(w*.0025)),dc=Math.max(2,Math.round(w*.003)),
+       dy=Math.max(2,Math.round(h*.002));
  for(let s=minS;s<=maxS;s+=ds){
   const step=s/8,d=Math.max(1,step*.045);
   for(let cx=w*.47;cx<=w*.53;cx+=dc){
    const x=cx-s/2;if(x<0||x+s>=w)continue;
-   const yMin=Math.max(0,Math.round(h*.002));
+   const yMin=Math.max(0,Math.round(h*.001));
    const yMax=Math.min(Math.round(h*.55),h-s-1);
    for(let y=yMin;y<=yMax;y+=dy){
     if(y+s>=h)continue;
-    const vLines=[],hLines=[];
+    let vertical=0,horizontal=0,vMin=Infinity,hMin=Infinity;
     for(let i=1;i<8;i++){
      const xx=x+i*step;let line=0;
      for(let j=0;j<8;j++){
       const yy=y+(j+.5)*step;
       line+=Math.abs((grayscale(data,w,xx-d,yy)+grayscale(data,w,xx+d,yy))/2-grayscale(data,w,xx,yy));
      }
-     vLines.push(line/8);
+     line/=8;vertical+=line;vMin=Math.min(vMin,line);
     }
     for(let j=1;j<8;j++){
      const yy=y+j*step;let line=0;
@@ -108,13 +108,9 @@ function detectBoard(data,w,h){
       const xx=x+(i+.5)*step;
       line+=Math.abs((grayscale(data,w,xx,yy-d)+grayscale(data,w,xx,yy+d))/2-grayscale(data,w,xx,yy));
      }
-     hLines.push(line/8);
+     line/=8;horizontal+=line;hMin=Math.min(hMin,line);
     }
-    const avg=a=>a.reduce((z,v)=>z+v,0)/a.length;
-    const vMean=avg(vLines),hMean=avg(hLines);
-    const vMin=Math.min(...vLines),hMin=Math.min(...hLines);
-    // Outer top/bottom borders distinguish the full board from a partial
-    // 8x8-looking patch inside the board or the tray of pieces below it.
+    vertical/=7;horizontal/=7;
     let top=0,bottom=0;
     for(let k=0;k<8;k++){
      const xx=x+(k+.5)*step;
@@ -122,33 +118,57 @@ function detectBoard(data,w,h){
      bottom+=Math.abs(grayscale(data,w,xx,y+s-d)-grayscale(data,w,xx,y+s+d));
     }
     top/=8;bottom/=8;
-    const gridMean=(vMean+hMean)/2;
-    const consistency=(Math.min(vMin,hMin)*.35);
-    const edgeScore=(top+bottom)*.22;
-    const raw=gridMean+consistency+edgeScore;
-    const prior=Math.abs(s-w*.895)/w*12+Math.abs(cx/w-.5)*5;
+    const raw=(vertical+horizontal)*.5+Math.min(vMin,hMin)*.22+(top+bottom)*.16;
+    const prior=Math.abs(s/w-.895)*95+Math.abs(cx/w-.5)*18+Math.abs(y/h-.22)*1.8;
     const score=raw-prior;
-    if(!best||score>best.score)best={x,y,size:s,score,raw,lowConfidence:raw<3};
+    if(!best||score>best.score)best={x,y,size:s,score,raw};
    }
   }
  }
  if(!best)return{x:w*.05,y:h*.23,size:w*.9,lowConfidence:true};
- return best;
+ return {...best,lowConfidence:best.raw<3};
 }
-function makeFeature(data,w,h,project,r,c){const vals=[];const step=.125;for(let dy=-.15;dy<=.1501;dy+=step)for(let dx=-.15;dx<=.1501;dx+=step){const p=project((c+.5+dx)/8,(r+.5+dy)/8);const x=clamp(Math.round(p.x),0,w-1),y=clamp(Math.round(p.y),0,h-1),i=(y*w+x)*4;vals.push([data[i],data[i+1],data[i+2],.299*data[i]+.587*data[i+1]+.114*data[i+2]]);}let R=0,G=0,B=0,L=0;for(const p of vals){R+=p[0];G+=p[1];B+=p[2];L+=p[3];}R/=vals.length;G/=vals.length;B/=vals.length;L/=vals.length;let v=0,max=0,min=255;for(const p of vals){v+=(p[3]-L)**2;max=Math.max(max,p[0],p[1],p[2]);min=Math.min(min,p[0],p[1],p[2]);}return [R/255,G/255,B/255,(max-min)/Math.max(1,max),Math.sqrt(v/vals.length)/255,L/255];}
+function makeFeature(data,w,h,project,r,c){
+ const bright=[],saturation=[];
+ for(let iy=0;iy<4;iy++)for(let ix=0;ix<4;ix++){
+  const fx=.20+ix*.20,fy=.20+iy*.20;
+  const p=project((c+fx)/8,(r+fy)/8);
+  const x=clamp(Math.round(p.x),0,w-1),y=clamp(Math.round(p.y),0,h-1),i=(y*w+x)*4;
+  const R=data[i],G=data[i+1],B=data[i+2],hi=Math.max(R,G,B),lo=Math.min(R,G,B);
+  bright.push(hi);saturation.push(hi?((hi-lo)/hi):0);
+ }
+ const mean=bright.reduce((a,v)=>a+v,0)/bright.length;
+ const max=Math.max(...bright),min=Math.min(...bright);
+ const variance=bright.reduce((a,v)=>a+(v-mean)**2,0)/bright.length;
+ const sat=saturation.reduce((a,v)=>a+v,0)/saturation.length;
+ // Tile bevel signature: brighter centres, stronger highlight/shadow range,
+ // and surface texture; this does not depend on the block's hue.
+ return [mean/255,(max-min)/255,Math.sqrt(variance)/255,sat];
+}
 function classifyBoard(){
  const data=state.imageData.data,w=state.workCanvas.width,h=state.workCanvas.height,project=boardProjector(state.board),f=[];
  for(let r=0;r<8;r++)for(let c=0;c<8;c++)f.push(makeFeature(data,w,h,project,r,c));
- // Luminance + surface texture distinguish a block from an empty square even when block colours change.
- const features=f.map(x=>[x[5],x[4]]),dims=2,means=[],std=[];
- for(let j=0;j<dims;j++){const m=features.reduce((a,x)=>a+x[j],0)/features.length;means[j]=m;std[j]=Math.max(.018,Math.sqrt(features.reduce((a,x)=>a+(x[j]-m)**2,0)/features.length));}
- const z=features.map(x=>x.map((v,j)=>(v-means[j])/std[j]));let lo=0,hi=0;
- for(let i=1;i<f.length;i++){if(features[i][0]<features[lo][0])lo=i;if(features[i][0]>features[hi][0])hi=i;}
- let cent=[z[lo].slice(),z[hi].slice()],labels=new Array(f.length).fill(0);
- for(let it=0;it<18;it++){let sums=[Array(dims).fill(0),Array(dims).fill(0)],counts=[0,0];for(let i=0;i<z.length;i++){let d0=0,d1=0;for(let j=0;j<dims;j++){d0+=(z[i][j]-cent[0][j])**2;d1+=(z[i][j]-cent[1][j])**2;}const k=d1<d0?1:0;labels[i]=k;counts[k]++;for(let j=0;j<dims;j++)sums[k][j]+=z[i][j];}for(let k=0;k<2;k++)if(counts[k])cent[k]=sums[k].map(v=>v/counts[k]);}
- const stats=[0,1].map(k=>{const idx=labels.map((v,i)=>v===k?i:-1).filter(i=>i>=0);const avg=j=>idx.reduce((a,i)=>a+f[i][j],0)/Math.max(1,idx.length);return {count:idx.length,brightness:avg(5),sat:avg(3),texture:avg(4)};});
- const score=s=>s.texture*4+s.brightness*.3;let occupied=score(stats[1])>score(stats[0])?1:0;const gap=Math.abs(score(stats[1])-score(stats[0]));
- state.grid=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>labels[r*8+c]===occupied));$('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';return gap;
+ const score=f.map(x=>x[0]+x[1]*.72+x[2]*.65+x[3]*.20);
+ let lo=0,hi=0;
+ for(let i=1;i<score.length;i++){if(score[i]<score[lo])lo=i;if(score[i]>score[hi])hi=i;}
+ let cent=[score[lo],score[hi]],labels=new Array(score.length).fill(0);
+ for(let it=0;it<24;it++){
+  let sums=[0,0],counts=[0,0];
+  for(let i=0;i<score.length;i++){
+   const k=Math.abs(score[i]-cent[1])<Math.abs(score[i]-cent[0])?1:0;
+   labels[i]=k;sums[k]+=score[i];counts[k]++;
+  }
+  for(let k=0;k<2;k++)if(counts[k])cent[k]=sums[k]/counts[k];
+ }
+ const stats=[0,1].map(k=>{
+  const vals=score.filter((v,i)=>labels[i]===k);
+  return {count:vals.length,mean:vals.length?vals.reduce((a,v)=>a+v,0)/vals.length:0};
+ });
+ const occupied=stats[1].mean>stats[0].mean?1:0;
+ const gap=Math.abs(stats[1].mean-stats[0].mean);
+ state.grid=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>labels[r*8+c]===occupied));
+ $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';
+ return gap;
 }
 function buildIntegral(){const w=state.workCanvas.width,h=state.workCanvas.height,d=state.imageData.data,sz=(w+1)*(h+1),sum=[new Float64Array(sz),new Float64Array(sz),new Float64Array(sz)];for(let y=1;y<=h;y++){let row=[0,0,0];for(let x=1;x<=w;x++){const i=((y-1)*w+(x-1))*4,k=y*(w+1)+x,up=(y-1)*(w+1)+x;for(let ch=0;ch<3;ch++){row[ch]+=d[i+ch];sum[ch][k]=sum[ch][up]+row[ch];}}}return {w,h,sum};}
 function rectAvg(I,x,y,rad){x=Math.round(x);y=Math.round(y);const x1=clamp(x-rad,0,I.w-1),x2=clamp(x+rad,0,I.w-1),y1=clamp(y-rad,0,I.h-1),y2=clamp(y+rad,0,I.h-1),W=I.w+1;const area=(x2-x1+1)*(y2-y1+1);return I.sum.map(a=>(a[(y2+1)*W+x2+1]-a[y1*W+x2+1]-a[(y2+1)*W+x1]+a[y1*W+x1])/area);}
@@ -290,7 +310,7 @@ function renderPieces(){const wrap=$('pieces');wrap.innerHTML='';state.pieces.fo
 function updateFrameControls(){if(!state.board||state.board.corners)return;const b=state.board,W=state.workCanvas.width,H=state.workCanvas.height;$('xRange').value=b.x/W*100;$('yRange').value=b.y/H*100;$('sRange').value=b.size/W*100;['x','y','s'].forEach(k=>$(k+'Out').textContent=Number($(k+'Range').value).toFixed(1)+'%');}
 function refreshAfterFrame(){state.board.corners=null;state.board.homography=null;const gap=classifyBoard();detectPieces();renderBoard();state.target=null;state.activePiece=null;state.lastPlan=null;state.planPieces=null;drawPreview();$('result').classList.remove('show');updateFrameControls();setStatus('Игровое поле обновлено. Нажми «Показать лучший ход».',gap<.05?'warn':'ok');}
 function decodeImageFile(file){return new Promise((resolve,reject)=>{let objectUrl=null;const img=new Image();const finish=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};img.onload=()=>{finish();if(!img.naturalWidth||!img.naturalHeight){reject(new Error('Изображение пустое или повреждено'));return;}resolve(img);};img.onerror=()=>{finish();const reader=new FileReader();reader.onload=()=>{const fallback=new Image();fallback.onload=()=>{if(fallback.naturalWidth&&fallback.naturalHeight)resolve(fallback);else reject(new Error('Неверный размер изображения'));};fallback.onerror=()=>reject(new Error('Формат изображения не поддерживается браузером. Для HEIC сохрани копию как JPEG.'));fallback.src=reader.result;};reader.onerror=()=>reject(new Error('Не удалось прочитать выбранный файл'));reader.readAsDataURL(file);};try{objectUrl=URL.createObjectURL(file);img.src=objectUrl;}catch(err){reject(err);}});}
-async function handleImage(file){if(!file)return;const status=$('status');$('previewWrap').classList.add('show');$('preview').width=320;$('preview').height=120;previewCtx.clearRect(0,0,320,120);previewCtx.fillStyle='#d5e5f2';previewCtx.font='16px sans-serif';previewCtx.textAlign='center';previewCtx.fillText('Загружаю изображение…',160,66);setStatus('Фото выбрано. Загружаю и распознаю поле…','warn');try{if(file.size>35*1024*1024)throw new Error('Файл слишком большой (более 35 МБ). Сделай скриншот или уменьши фото.');const img=await decodeImageFile(file);state.image=img;const maxW=560,scale=Math.min(1,maxW/img.naturalWidth);const cw=Math.max(1,Math.round(img.naturalWidth*scale)),ch=Math.max(1,Math.round(img.naturalHeight*scale));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Браузер не смог открыть обработку изображения');ctx.drawImage(img,0,0,cw,ch);state.workCanvas=cv;state.imageData=ctx.getImageData(0,0,cw,ch);state.autoBoard=detectBoard(state.imageData.data,cw,ch);state.board={...state.autoBoard};state.corners=null;state.target=null;state.activePiece=null;state.lastPlan=null;state.planPieces=null;state.corners=[];state.grid=Array.from({length:8},()=>Array(8).fill(false));const gap=classifyBoard();const detected=detectPieces();$('imageTools').classList.remove('hidden');$('frameSettings').classList.remove('hidden');$('boardSection').classList.remove('hidden');$('result').classList.remove('show');$('solveBtn').disabled=false;state.lastPlan=null;state.planPieces=null;renderBoard();drawPreview();updateFrameControls();const good=detected.filter(Boolean).length;setStatus(good===3?'Изображение загружено. Поле и три фигуры готовы к анализу.':'Поле найдено. Автораспознавание фигур: ${good}/3. Если не все определились, попробуй загрузить снимок без вспышки или анимации.',good===3?'ok':'warn');}catch(e){console.error('Block Blast image load:',e);setStatus(e&&e.message?e.message:'Не удалось обработать изображение. Попробуй скриншот JPEG или PNG.','err');}}
+async function handleImage(file){if(!file)return;const status=$('status');$('previewWrap').classList.add('show');$('preview').width=320;$('preview').height=120;previewCtx.clearRect(0,0,320,120);previewCtx.fillStyle='#d5e5f2';previewCtx.font='16px sans-serif';previewCtx.textAlign='center';previewCtx.fillText('Загружаю изображение…',160,66);setStatus('Фото выбрано. Загружаю и распознаю поле…','warn');try{if(file.size>35*1024*1024)throw new Error('Файл слишком большой (более 35 МБ). Сделай скриншот или уменьши фото.');const img=await decodeImageFile(file);state.image=img;const maxW=560,scale=Math.min(1,maxW/img.naturalWidth);const cw=Math.max(1,Math.round(img.naturalWidth*scale)),ch=Math.max(1,Math.round(img.naturalHeight*scale));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Браузер не смог открыть обработку изображения');ctx.drawImage(img,0,0,cw,ch);state.workCanvas=cv;state.imageData=ctx.getImageData(0,0,cw,ch);state.autoBoard=detectBoard(state.imageData.data,cw,ch);state.board={...state.autoBoard};state.corners=null;state.target=null;state.activePiece=null;state.lastPlan=null;state.planPieces=null;state.corners=[];state.grid=Array.from({length:8},()=>Array(8).fill(false));const gap=classifyBoard();const detected=detectPieces();$('imageTools').classList.remove('hidden');$('frameSettings').classList.remove('hidden');$('boardSection').classList.remove('hidden');$('result').classList.remove('show');$('solveBtn').disabled=false;state.lastPlan=null;state.planPieces=null;renderBoard();drawPreview();updateFrameControls();const good=detected.filter(Boolean).length,counts=detected.map(p=>p?p.cells.length:0);setStatus(good===3?`Изображение загружено. Фигуры: ${counts.join(' / ')} клеток. Проверь сетку и начинай анализ.`:`Поле найдено. Фигуры: ${counts.map(n=>n||'не найдена').join(' / ')}.`,good===3?'ok':'warn');}catch(e){console.error('Block Blast image load:',e);setStatus(e&&e.message?e.message:'Не удалось обработать изображение. Попробуй скриншот JPEG или PNG.','err');}}
 // iOS Safari can return from the Photos picker with an input event, a change event,
 // or a focus/pageshow transition. Listen for all supported paths and process once.
 let pickerWasOpened=false, fileIsProcessing=false, lastFileKey='';
