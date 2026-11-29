@@ -987,13 +987,13 @@ public partial class MainWindow : Window
         string date = DateTime.Now.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture);
         string timeControl = SelectedTag(TimeControlComboBox, "0:0").Replace(':', '+');
         var builder = new StringBuilder();
-        builder.AppendLine("[Event ""ChessStudy Pro game""]");
-        builder.AppendLine("[Site ""Local""]");
-        builder.AppendLine($"[Date ""{date}""]");
-        builder.AppendLine($"[White ""{white}""]");
-        builder.AppendLine($"[Black ""{black}""]");
-        builder.AppendLine($"[Result ""{_gameResult}""]");
-        builder.AppendLine($"[TimeControl ""{timeControl}""]");
+        builder.AppendLine("[Event \\"ChessStudy Pro game\\"]");
+        builder.AppendLine("[Site \\"Local\\"]");
+        builder.AppendLine($"[Date \\"{date}\\"]");
+        builder.AppendLine($"[White \\"{white}\\"]");
+        builder.AppendLine($"[Black \\"{black}\\"]");
+        builder.AppendLine($"[Result \\"{_gameResult}\\"]");
+        builder.AppendLine($"[TimeControl \\"{timeControl}\\"]");
         builder.AppendLine();
         for (int i = 0; i < _sanMoves.Count; i++)
         {
