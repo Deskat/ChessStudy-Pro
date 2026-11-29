@@ -1278,6 +1278,7 @@ function setBotStatus(message,type=''){
 }
 function setAppTab(tab){
  const play=tab==='bot';
+ if(play)clearArrow();
  $('analysisPanels').hidden=play;
  $('botPanel').hidden=!play;
  $('analysisTab').setAttribute('aria-selected',String(!play));
@@ -1394,6 +1395,7 @@ function finishBotMove(line){
 
 function clearArrow(){const a=$('bestArrow');a.setAttribute('opacity','0');lastBest=null;plannerArrow=null;drawPlannerCanvas();}
 function drawArrow(from,to){
+ if(botGameActive){clearArrow();return;}
  const a=$('bestArrow');let idx=s=>({r:8-Number(s[1]),c:s.charCodeAt(0)-97});let f=idx(from),t=idx(to);let fv=flipped?{r:7-f.r,c:7-f.c}:f,tv=flipped?{r:7-t.r,c:7-t.c}:t;
  const cell=100;let x1=(fv.c+.5)*cell,y1=(fv.r+.5)*cell,x2=(tv.c+.5)*cell,y2=(tv.r+.5)*cell;
  // Shorten the arrow so its tip sits just before the destination square centre.
