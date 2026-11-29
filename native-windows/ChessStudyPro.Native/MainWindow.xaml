@@ -1,0 +1,220 @@
+<Window x:Class="ChessStudyPro.Native.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ChessStudy Pro — Windows" Width="1500" Height="960"
+        MinWidth="1180" MinHeight="790"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBackground}"
+        Foreground="{StaticResource TextPrimary}"
+        Loaded="MainWindow_Loaded" Closing="MainWindow_Closing">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                BorderThickness="1" CornerRadius="12" Padding="18,8">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#294737" CornerRadius="8" Padding="8,5" Margin="0,0,12,0">
+                        <TextBlock Text="♞" FontSize="24" Foreground="#D6F0DC"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="CHESSSTUDY PRO" FontSize="16" FontWeight="Bold"/>
+                        <TextBlock Text="Windows Native · Play against Stockfish" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="EngineStatusDot" Width="9" Height="9" Fill="#D69E36" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="EngineStatusText" Text="Stockfish не подключён" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="TopStatusText" Text="Одиночная игра" Foreground="{StaticResource TextMuted}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="178"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="354"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                    BorderThickness="1" CornerRadius="12" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="МЕНЮ" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="6,5,0,14"/>
+                    <Button Content="＋  Новая партия" Click="NewGameButton_Click" Background="#315C43" BorderBrush="#4C8564"/>
+                    <Button Content="⌕  Подсказка" Click="HintButton_Click"/>
+                    <Button Content="▤  Анализ позиции" Click="AnalyzeButton_Click"/>
+                    <Button Content="↶  Отменить ход" Click="UndoButton_Click"/>
+                    <Button Content="⇩  Сохранить PGN" Click="SavePgnButton_Click"/>
+                    <Button Content="⧉  Копировать FEN" Click="CopyFenButton_Click"/>
+                    <Separator Margin="0,14" Background="#354557"/>
+                    <TextBlock Text="ПАРТИЯ" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="6,4,0,7"/>
+                    <TextBlock x:Name="GameStatusText" Text="Готов к игре" TextWrapping="Wrap" Foreground="#DCE4EB" Margin="6,2,6,8"/>
+                    <TextBlock Text="Локальная игра против одного движка. Без рейтингового онлайна." TextWrapping="Wrap"
+                               FontSize="11" Foreground="{StaticResource TextMuted}" Margin="6,8,6,0"/>
+                    <StackPanel VerticalAlignment="Bottom" Margin="4,25,4,0">
+                        <TextBlock Text="Версия 1.0 · Windows 11" FontSize="10" Foreground="#778695"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Column="1" Margin="16,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="66"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="64"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                        BorderThickness="1" CornerRadius="10" Padding="14,8" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="34" Height="34" CornerRadius="17" Background="#2A3948" Margin="0,0,10,0">
+                                <TextBlock Text="♟" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock x:Name="OpponentNameText" Text="Stockfish 19" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="OpponentEloText" Text="1600 Elo" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="VS" Foreground="{StaticResource TextMuted}" FontSize="12"
+                                   FontWeight="Bold" VerticalAlignment="Center" Margin="18,0"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel HorizontalAlignment="Right">
+                                <TextBlock Text="Ты" FontWeight="SemiBold" TextAlignment="Right"/>
+                                <TextBlock x:Name="HumanSideText" Text="Белые фигуры" FontSize="11" Foreground="{StaticResource TextMuted}" TextAlignment="Right"/>
+                            </StackPanel>
+                            <Border Width="34" Height="34" CornerRadius="17" Background="#E7E1D2" Margin="10,0,0,0">
+                                <TextBlock Text="♙" FontSize="22" Foreground="#20252B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="1" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="18">
+                    <Viewbox Stretch="Uniform" MaxWidth="720" MaxHeight="720">
+                        <Border BorderBrush="#3A4A59" BorderThickness="5" CornerRadius="3">
+                            <Grid x:Name="BoardGrid" Width="640" Height="640"/>
+                        </Border>
+                    </Viewbox>
+                </Border>
+
+                <Border Grid.Row="2" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                        BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,10,0,0">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <TextBlock Text="Ход:" Foreground="{StaticResource TextMuted}" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="TurnText" Text="Белые" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="Белые" Foreground="{StaticResource TextMuted}" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="WhiteClockText" Text="10:00" FontWeight="SemiBold" FontSize="16" Margin="0,0,18,0"/>
+                            <TextBlock Text="Чёрные" Foreground="{StaticResource TextMuted}" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="BlackClockText" Text="10:00" FontWeight="SemiBold" FontSize="16"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Column="2" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}"
+                    BorderThickness="1" CornerRadius="12" Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="НАСТРОЙКИ ПАРТИИ" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+                        <TextBlock Text="Сила Stockfish" FontWeight="SemiBold"/>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="82"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="EloSlider" Minimum="0" Maximum="3000" Value="1600"
+                                    TickFrequency="100" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                                    ValueChanged="EloSlider_ValueChanged"/>
+                            <TextBox x:Name="EloTextBox" Grid.Column="1" Text="1600" Margin="8,0,0,0"
+                                     HorizontalContentAlignment="Center" LostFocus="EloTextBox_LostFocus"
+                                     KeyDown="EloTextBox_KeyDown"/>
+                        </Grid>
+                        <TextBlock x:Name="EloExplanationText" Text="Примерная сила соперника" FontSize="10" Foreground="{StaticResource TextMuted}" Margin="0,4,0,10"/>
+
+                        <TextBlock Text="За какую сторону играть" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="SideComboBox" SelectionChanged="Settings_SelectionChanged">
+                            <ComboBoxItem Content="Белыми" Tag="white" IsSelected="True"/>
+                            <ComboBoxItem Content="Чёрными" Tag="black"/>
+                        </ComboBox>
+
+                        <TextBlock Text="Контроль времени" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="TimeControlComboBox" SelectionChanged="Settings_SelectionChanged">
+                            <ComboBoxItem Content="Без времени" Tag="0:0"/>
+                            <ComboBoxItem Content="1 + 0" Tag="60:0"/>
+                            <ComboBoxItem Content="3 + 0" Tag="180:0"/>
+                            <ComboBoxItem Content="3 + 2" Tag="180:2"/>
+                            <ComboBoxItem Content="5 + 0" Tag="300:0"/>
+                            <ComboBoxItem Content="5 + 3" Tag="300:3"/>
+                            <ComboBoxItem Content="10 + 0" Tag="600:0" IsSelected="True"/>
+                            <ComboBoxItem Content="15 + 10" Tag="900:10"/>
+                        </ComboBox>
+
+                        <Separator Background="#354557" Margin="0,4,0,12"/>
+                        <TextBlock Text="ПОВЕДЕНИЕ ДВИЖКА" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                        <TextBlock Text="Время на ход" FontWeight="SemiBold"/>
+                        <Slider x:Name="ThinkTimeSlider" Minimum="200" Maximum="3000" Value="700"
+                                TickFrequency="100" IsSnapToTickEnabled="True" ValueChanged="ThinkTimeSlider_ValueChanged"/>
+                        <TextBlock x:Name="ThinkTimeText" Text="700 мс" FontSize="10" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+
+                        <TextBlock Text="Потоки процессора" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="ThreadsComboBox" SelectionChanged="Settings_SelectionChanged">
+                            <ComboBoxItem Content="Авто" Tag="0" IsSelected="True"/>
+                            <ComboBoxItem Content="1" Tag="1"/>
+                            <ComboBoxItem Content="2" Tag="2"/>
+                            <ComboBoxItem Content="4" Tag="4"/>
+                            <ComboBoxItem Content="8" Tag="8"/>
+                            <ComboBoxItem Content="16" Tag="16"/>
+                        </ComboBox>
+
+                        <TextBlock Text="Память Hash" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="HashComboBox" SelectionChanged="Settings_SelectionChanged">
+                            <ComboBoxItem Content="128 MB" Tag="128"/>
+                            <ComboBoxItem Content="256 MB" Tag="256" IsSelected="True"/>
+                            <ComboBoxItem Content="512 MB" Tag="512"/>
+                            <ComboBoxItem Content="1024 MB" Tag="1024"/>
+                            <ComboBoxItem Content="2048 MB" Tag="2048"/>
+                        </ComboBox>
+
+                        <Separator Background="#354557" Margin="0,4,0,12"/>
+                        <TextBlock Text="ВНЕШНИЙ ВИД" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                        <TextBlock Text="Цвет доски" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="BoardThemeComboBox" SelectionChanged="Settings_SelectionChanged">
+                            <ComboBoxItem Content="Классика" Tag="classic" IsSelected="True"/>
+                            <ComboBoxItem Content="Океан" Tag="ocean"/>
+                            <ComboBoxItem Content="Графит" Tag="graphite"/>
+                        </ComboBox>
+                        <CheckBox x:Name="LegalMovesCheckBox" Content="Показывать возможные ходы" IsChecked="True" Checked="VisualSettings_Changed" Unchecked="VisualSettings_Changed"/>
+                        <CheckBox x:Name="CoordinatesCheckBox" Content="Координаты на доске" IsChecked="True" Checked="VisualSettings_Changed" Unchecked="VisualSettings_Changed"/>
+                        <CheckBox x:Name="SoundCheckBox" Content="Звук ходов" IsChecked="False" Checked="VisualSettings_Changed" Unchecked="VisualSettings_Changed"/>
+
+                        <Separator Background="#354557" Margin="0,12,0,12"/>
+                        <TextBlock Text="ДВИЖОК" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+                        <TextBlock x:Name="EnginePathText" Text="Stockfish не выбран" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource TextMuted}" Margin="0,0,0,7"/>
+                        <Button Content="Выбрать stockfish.exe" Click="ChooseEngineButton_Click"/>
+                        <Button Content="Перезапустить движок" Click="RestartEngineButton_Click"/>
+
+                        <Border Background="#202F3D" BorderBrush="#35485B" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,12,0,4">
+                            <TextBlock Text="Примечание: штатный диапазон UCI_Elo Stockfish начинается с 1320. Ниже этого значения приложение дополнительно ослабляет игру случайным выбором легальных ходов. Это тренировочная оценка, а не официальный рейтинг."
+                                       TextWrapping="Wrap" FontSize="10" Foreground="#B6C2CC"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
