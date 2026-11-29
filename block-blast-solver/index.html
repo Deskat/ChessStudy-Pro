@@ -2,27 +2,191 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b111a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101722">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Block Solver">
+<meta name="version" content="1.3">
 <title>Block Blast Solver</title>
 <style>
-html,body{margin:0;min-height:100%;background:#0b111a;color:#eff6ff;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}
-p{max-width:28em;line-height:1.55;color:#b9c9d8}
+:root{color-scheme:dark;--bg:#0b111a;--panel:#131e2b;--panel2:#172536;--line:#26394d;--text:#f2f6fb;--muted:#91a4b9;--cyan:#5be0e6;--green:#73e2a2;--yellow:#ffd36b;--red:#ff8c8c}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1c344b 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}button,input{font:inherit}button{color:inherit;cursor:pointer} .wrap{width:min(100%,640px);margin:0 auto;padding:18px 15px 40px}
+header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#35d9df,#2279bd);display:grid;place-items:center;color:#061722;font-weight:950;font-size:19px;box-shadow:0 8px 25px #21bedc30}.brand{font-weight:850;font-size:18px;letter-spacing:.04em}.subbrand{font-size:12px;color:var(--muted)}.privacy{margin-left:auto;font-size:11px;color:#a6d9c4;background:#153329;border:1px solid #285946;border-radius:99px;padding:6px 9px;white-space:nowrap}
+.intro{margin:0 0 16px;color:#c0ccda;font-size:14px}.card{background:linear-gradient(180deg,#172434,#111c29);border:1px solid var(--line);border-radius:19px;padding:15px;margin:13px 0;box-shadow:0 10px 30px #00000018}.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.section-title{font-size:15px;font-weight:800}.hint{font-size:12px;color:var(--muted)}
+.upload{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;border:1px dashed #4a7990;background:#142b3c;border-radius:14px;font-weight:750;color:#c9f8f6}.upload:active,.primary:active,.secondary:active{transform:scale(.99)}input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:2;display:block;margin:0;padding:0;border:0;cursor:pointer}.upload{position:relative;isolation:isolate;overflow:hidden;touch-action:manipulation}.upload:focus-within{outline:2px solid var(--cyan);outline-offset:3px}.preview-wrap{display:none;margin-top:12px;text-align:center;background:#0b121b;border:1px solid #26384b;border-radius:14px;padding:8px;overflow:hidden}.preview-wrap.show{display:block}#preview{display:block;max-width:100%;max-height:480px;width:auto;height:auto;margin:auto;touch-action:pan-y}.preview-caption{font-size:11px;color:var(--muted);margin:7px 0 0}
+.status{font-size:12px;color:var(--muted);margin:10px 1px 0;min-height:18px}.status.ok{color:#8de5b5}.status.warn{color:#ffd27a}.status.err{color:#ff9c9c}
+.tools-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.small-btn,.secondary{border:1px solid #31475d;background:#1a2a3c;border-radius:11px;padding:9px 11px;font-size:12px;font-weight:700;color:#d4e4f2}.small-btn.active{border-color:var(--yellow);color:var(--yellow);background:#352c1b}.settings{margin-top:11px;border-top:1px solid #29394b;padding-top:10px}.settings summary{font-size:12px;color:#bfd0df;font-weight:700;cursor:pointer}.slider-row{display:grid;grid-template-columns:74px 1fr 40px;align-items:center;gap:8px;margin:10px 0;font-size:12px;color:#aebfd0}.slider-row input{width:100%;accent-color:var(--cyan)}.slider-row output{text-align:right;font-variant-numeric:tabular-nums;color:#e4edf5}
+.board-editor{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:min(100%,420px);aspect-ratio:1;margin:7px auto 0;padding:5px;border-radius:12px;background:#0b1420;border:1px solid #2b4054;touch-action:manipulation}.cell{border:1px solid #34495c;background:#1c2a38;border-radius:4px;padding:0;min-width:0;aspect-ratio:1;position:relative}.cell.filled{background:linear-gradient(145deg,#49aeca,#24698a);border-color:#5ac9df;box-shadow:inset 0 1px 3px #ffffff38}.cell.target{outline:2px solid #72edaa;outline-offset:-2px;background:linear-gradient(145deg,#8af0b4,#279f70)!important;border-color:#bcffd4!important}.cell.touched:after{content:"";position:absolute;inset:30%;border-radius:50%;background:#fff8}
+.legend{display:flex;justify-content:center;gap:14px;margin-top:9px;color:var(--muted);font-size:11px}.dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px;background:#3186a7}.dot.targetdot{background:#62d99b}
+.pieces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.piece-card{background:#0e1925;border:1px solid #293d51;border-radius:14px;padding:9px 7px;min-width:0}.piece-name{font-size:12px;font-weight:800;text-align:center;margin-bottom:3px}.piece-meta{font-size:10px;color:var(--muted);text-align:center;min-height:15px}.piece-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:min(100%,126px);margin:8px auto 7px;aspect-ratio:1}.piece-cell{border:1px solid #304357;border-radius:4px;background:#1b2937;padding:0;min-width:0;aspect-ratio:1}.piece-cell.on{background:linear-gradient(145deg,#ffc94d,#b87b1f);border-color:#ffdc81;box-shadow:inset 0 1px 2px #fff7}.piece-card:nth-child(1) .piece-cell.on{background:linear-gradient(145deg,#be8aff,#7545b6);border-color:#d6b7ff}.piece-card:nth-child(3) .piece-cell.on{background:linear-gradient(145deg,#75e87e,#218c3d);border-color:#a1ff9d}.piece-card:nth-child(2) .piece-cell.on{background:linear-gradient(145deg,#ffe27c,#c18a20);border-color:#fff0a5}.piece-edit-note{text-align:center;color:#8398ad;font-size:10px}
+.primary{display:block;width:100%;border:0;border-radius:14px;background:linear-gradient(100deg,#43cbd4,#56dfa6);color:#08202a;font-size:16px;font-weight:900;padding:16px 14px;box-shadow:0 8px 24px #35d4c326;margin-top:14px}.primary:disabled{opacity:.42;filter:grayscale(.4);box-shadow:none}.result{display:none}.result.show{display:block}.result-top{display:flex;gap:10px;align-items:center}.result-number{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#17402f;color:#90ffc0;font-weight:900;font-size:18px;flex:none}.result-main{font-weight:850}.result-sub{font-size:12px;color:var(--muted)}.plan{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}.plan li{display:flex;gap:9px;align-items:flex-start;background:#0d1924;border:1px solid #283d50;border-radius:11px;padding:10px;font-size:13px}.plan .num{color:var(--cyan);font-weight:900}.result-note{font-size:11px;color:#9eb0c2;margin:10px 0 0}.no-move{color:#ffb5a4}.footer{text-align:center;color:#71869b;font-size:11px;padding:16px 8px 0}.hidden{display:none!important}.tag{border-radius:99px;padding:4px 7px;font-size:10px;background:#1b3543;color:#92e7e8;font-weight:800}.corner-help{display:none;font-size:12px;color:#ffe29b;background:#332b18;border:1px solid #5b4b22;border-radius:10px;padding:9px;margin-top:9px}.corner-help.show{display:block}
+@media(max-width:370px){.wrap{padding-left:10px;padding-right:10px}.card{padding:12px}.piece-card{padding:7px 4px}.pieces{gap:5px}.privacy{font-size:10px;padding:5px 7px}}
 </style>
 </head>
-<body><main><div><h2>Открываю Block Blast Solver…</h2><p id="state">Подготавливаю приложение.</p></div></main>
+<body>
+<div class="wrap">
+<header><div class="logo">BB</div><div><div class="brand">BLOCK BLAST SOLVER</div><div class="subbrand">Подбор лучшего хода по изображению</div></div><div class="privacy">● офлайн</div></header>
+<p class="intro">Загрузи скриншот или фотографию игрового поля. Приложение распознает клетки и фигуры, затем переберёт возможные последовательности ходов.</p>
+<section class="card">
+  <div class="section-head"><div class="section-title">1. Изображение игры</div><span class="tag">JPEG · PNG · фото</span></div>
+  <label class="upload" id="uploadLabel"><span style="font-size:20px">＋</span> Выбрать фото или скриншот<input id="fileInput" type="file" accept="image/*,.heic,.heif" aria-label="Выбрать фото или скриншот"></label>
+  <div class="hint" style="text-align:center;margin-top:7px">Фото, скриншоты и изображения из приложения «Файлы»</div>
+  <div id="previewWrap" class="preview-wrap"><canvas id="preview"></canvas><div class="preview-caption">Жёлтая рамка — найденное поле. Зелёным будет отмечен рекомендуемый ход.</div></div>
+  <div id="cornerHelp" class="corner-help">Нажми 4 угла рамки поля по часовой стрелке: <b>верхний левый → верхний правый → нижний правый → нижний левый</b>. Это помогает распознать фотографию под наклоном.</div>
+  <div id="status" class="status">Загрузи изображение — обработка выполняется прямо на устройстве.</div>
+  <div id="imageTools" class="tools-row hidden"><button id="cornerBtn" class="small-btn">Указать 4 угла поля</button><button id="resetFrameBtn" class="small-btn">Авторамка</button></div>
+  <details id="frameSettings" class="settings hidden"><summary>Точная настройка рамки (для обычного скриншота)</summary>
+    <div class="slider-row"><span>Слева</span><input id="xRange" type="range" min="0" max="20" step="0.2"><output id="xOut"></output></div>
+    <div class="slider-row"><span>Сверху</span><input id="yRange" type="range" min="10" max="50" step="0.2"><output id="yOut"></output></div>
+    <div class="slider-row"><span>Размер</span><input id="sRange" type="range" min="70" max="98" step="0.2"><output id="sOut"></output></div>
+  </details>
+</section>
+<section id="boardSection" class="card hidden">
+  <div class="section-head"><div><div class="section-title">2. Проверка игрового поля</div><div class="hint">Нажимай клетки, чтобы исправить распознавание</div></div><span id="boardCount" class="tag">0 / 64</span></div>
+  <div id="boardEditor" class="board-editor" aria-label="Игровое поле 8 на 8"></div>
+  <div class="legend"><span><i class="dot"></i>занято</span><span><i class="dot targetdot"></i>лучший ход</span></div>
+</section>
+<section id="piecesSection" class="card hidden">
+  <div class="section-head"><div><div class="section-title">3. Проверка трёх фигур</div><div class="hint">Нажимай клетки в сетке 5×5, чтобы исправить фигуру</div></div><span id="pieceCount" class="tag">3 фигуры</span></div>
+  <div id="pieces" class="pieces"></div>
+  <div class="piece-edit-note">Фигуры не поворачиваются автоматически. Проверь их перед расчётом.</div>
+</section>
+<button id="solveBtn" class="primary" disabled>Найти лучший ход</button>
+<section id="result" class="card result"></section>
+<div class="footer">Всё распознавание и расчёт происходят локально. Изображения не загружаются на сервер.</div>
+</div>
 <script>
-(async()=>{
- const state=document.getElementById('state');
- try{
-  if(typeof DecompressionStream==='undefined') throw new Error('Этот браузер не поддерживает встроенную распаковку. Открой ссылку в актуальном Safari.');
-  const response=await fetch('./app.html.gz',{cache:'no-store'});
-  if(!response.ok) throw new Error('Не удалось загрузить приложение ('+response.status+').');
-  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
-  const html=await new Response(stream).text();
-  document.open(); document.write(html); document.close();
- }catch(error){state.textContent='Ошибка запуска: '+error.message+' Обнови страницу или открой ссылку в Safari.';}
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const fileInput=$('fileInput'), preview=$('preview'), previewCtx=preview.getContext('2d',{willReadFrequently:true});
+const state={image:null,sourceCanvas:null,workCanvas:null,imageData:null,board:null,autoBoard:null,grid:Array.from({length:8},()=>Array(8).fill(false)),pieces:[null,null,null],target:null,cornerMode:false,corners:[],lastPlan:null};
+const names=['Фиолетовая','Жёлтая','Зелёная'];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function setStatus(s,type=''){const el=$('status');el.textContent=s;el.className='status '+type;}
+function cloneGrid(g){return g.map(r=>r.slice());}
+function getImagePoint(ev){const r=preview.getBoundingClientRect();return {x:(ev.clientX-r.left)/r.width*preview.width,y:(ev.clientY-r.top)/r.height*preview.height};}
+function drawPreview(){if(!state.workCanvas||!state.board)return;const b=state.board;preview.width=state.workCanvas.width;preview.height=state.workCanvas.height;previewCtx.clearRect(0,0,preview.width,preview.height);previewCtx.drawImage(state.workCanvas,0,0);const project=boardProjector(b);
+  previewCtx.save();previewCtx.lineWidth=Math.max(2,preview.width/260);previewCtx.strokeStyle='#ffdc70';previewCtx.fillStyle='#ffdc7030';
+  const poly=[project(0,0),project(1,0),project(1,1),project(0,1)];previewCtx.beginPath();poly.forEach((p,i)=>i?previewCtx.lineTo(p.x,p.y):previewCtx.moveTo(p.x,p.y));previewCtx.closePath();previewCtx.stroke();
+  for(let i=1;i<8;i++){let p1=project(i/8,0),p2=project(i/8,1),p3=project(0,i/8),p4=project(1,i/8);previewCtx.beginPath();previewCtx.moveTo(p1.x,p1.y);previewCtx.lineTo(p2.x,p2.y);previewCtx.moveTo(p3.x,p3.y);previewCtx.lineTo(p4.x,p4.y);previewCtx.strokeStyle='#ffffff95';previewCtx.lineWidth=Math.max(1,preview.width/650);previewCtx.stroke();}
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){if(state.grid[r][c])fillCell(project,r,c,'#35b8e388');}
+  if(state.target){previewCtx.lineWidth=2;for(const [r,c] of state.target.cells)fillCell(project,r,c,'#45e59b99','#b9ffda');}
+  if(state.cornerMode){state.corners.forEach((p,i)=>{previewCtx.beginPath();previewCtx.arc(p.x,p.y,Math.max(7,preview.width/55),0,Math.PI*2);previewCtx.fillStyle='#ffda65';previewCtx.fill();previewCtx.fillStyle='#18202a';previewCtx.font=`bold ${Math.max(10,preview.width/35)}px sans-serif`;previewCtx.textAlign='center';previewCtx.textBaseline='middle';previewCtx.fillText(String(i+1),p.x,p.y);});}
+  previewCtx.restore();}
+function cellPolygon(project,r,c){return [project(c/8,r/8),project((c+1)/8,r/8),project((c+1)/8,(r+1)/8),project(c/8,(r+1)/8)];}
+function fillCell(project,r,c,fill,stroke){const q=cellPolygon(project,r,c);previewCtx.beginPath();q.forEach((p,i)=>i?previewCtx.lineTo(p.x,p.y):previewCtx.moveTo(p.x,p.y));previewCtx.closePath();previewCtx.fillStyle=fill;previewCtx.fill();if(stroke){previewCtx.strokeStyle=stroke;previewCtx.stroke();}}
+function boardProjector(b){if(b.corners&&b.homography){const h=b.homography;return (u,v)=>{const d=h[6]*u+h[7]*v+1;return{x:(h[0]*u+h[1]*v+h[2])/d,y:(h[3]*u+h[4]*v+h[5])/d};};}return (u,v)=>({x:b.x+u*b.size,y:b.y+v*b.size});}
+function solveLinear(A,b){const n=b.length;for(let i=0;i<n;i++){let max=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[max][i]))max=r;[A[i],A[max]]=[A[max],A[i]];[b[i],b[max]]=[b[max],b[i]];let div=A[i][i];if(Math.abs(div)<1e-10)return null;for(let j=i;j<n;j++)A[i][j]/=div;b[i]/=div;for(let r=0;r<n;r++)if(r!==i){let f=A[r][i];for(let j=i;j<n;j++)A[r][j]-=f*A[i][j];b[r]-=f*b[i];}}return b;}
+function homographyFromCorners(c){const uv=[[0,0],[1,0],[1,1],[0,1]],A=[],B=[];for(let i=0;i<4;i++){const [u,v]=uv[i],{x,y}=c[i];A.push([u,v,1,0,0,0,-u*x,-v*x]);B.push(x);A.push([0,0,0,u,v,1,-u*y,-v*y]);B.push(y);}return solveLinear(A,B);}
+function grayscale(data,w,x,y){const i=(Math.round(y)*w+Math.round(x))*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];}
+function detectBoard(data,w,h){let best=null;const minS=Math.round(w*.84),maxS=Math.round(w*.97),ds=Math.max(3,Math.round(w*.009)),dc=Math.max(2,Math.round(w*.008)),dy=Math.max(3,Math.round(h*.006));
+ for(let s=minS;s<=maxS;s+=ds){const step=s/8,d=Math.max(1,step*.045);for(let cx=w*.47;cx<=w*.53;cx+=dc){const x=cx-s/2;if(x<0||x+s>=w)continue;for(let y=h*.205;y<=Math.min(h*.27,h-s);y+=dy){if(y+s>=h)continue;let sum=0,n=0;for(let i=1;i<8;i++){const xx=x+i*step;for(let j=0;j<8;j++){const yy=y+(j+.5)*step;const v=Math.abs((grayscale(data,w,xx-d,yy)+grayscale(data,w,xx+d,yy))/2-grayscale(data,w,xx,yy));sum+=v;n++;}}for(let j=1;j<8;j++){const yy=y+j*step;for(let i=0;i<8;i++){const xx=x+(i+.5)*step;const v=Math.abs((grayscale(data,w,xx,yy-d)+grayscale(data,w,xx,yy+d))/2-grayscale(data,w,xx,yy));sum+=v;n++;}}const raw=sum/n;const prior=Math.abs(s-w*.895)/w*30+Math.abs(y/h-.232)*50+Math.abs(cx/w-.5)*10;const score=raw-prior;if(!best||score>best.score)best={x,y,size:s,score:score,raw};}}}
+ if(!best||best.raw<3)return{x:w*.05,y:h*.23,size:w*.9};return best;}
+function makeFeature(data,w,h,project,r,c){const vals=[];const step=.125;for(let dy=-.15;dy<=.1501;dy+=step)for(let dx=-.15;dx<=.1501;dx+=step){const p=project((c+.5+dx)/8,(r+.5+dy)/8);const x=clamp(Math.round(p.x),0,w-1),y=clamp(Math.round(p.y),0,h-1),i=(y*w+x)*4;vals.push([data[i],data[i+1],data[i+2],.299*data[i]+.587*data[i+1]+.114*data[i+2]]);}let R=0,G=0,B=0,L=0;for(const p of vals){R+=p[0];G+=p[1];B+=p[2];L+=p[3];}R/=vals.length;G/=vals.length;B/=vals.length;L/=vals.length;let v=0,max=0,min=255;for(const p of vals){v+=(p[3]-L)**2;max=Math.max(max,p[0],p[1],p[2]);min=Math.min(min,p[0],p[1],p[2]);}return [R/255,G/255,B/255,(max-min)/Math.max(1,max),Math.sqrt(v/vals.length)/255,L/255];}
+function classifyBoard(){
+ const data=state.imageData.data,w=state.workCanvas.width,h=state.workCanvas.height,project=boardProjector(state.board),f=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)f.push(makeFeature(data,w,h,project,r,c));
+ // Luminance + surface texture distinguish a block from an empty square even when block colours change.
+ const features=f.map(x=>[x[5],x[4]]),dims=2,means=[],std=[];
+ for(let j=0;j<dims;j++){const m=features.reduce((a,x)=>a+x[j],0)/features.length;means[j]=m;std[j]=Math.max(.018,Math.sqrt(features.reduce((a,x)=>a+(x[j]-m)**2,0)/features.length));}
+ const z=features.map(x=>x.map((v,j)=>(v-means[j])/std[j]));let lo=0,hi=0;
+ for(let i=1;i<f.length;i++){if(features[i][0]<features[lo][0])lo=i;if(features[i][0]>features[hi][0])hi=i;}
+ let cent=[z[lo].slice(),z[hi].slice()],labels=new Array(f.length).fill(0);
+ for(let it=0;it<18;it++){let sums=[Array(dims).fill(0),Array(dims).fill(0)],counts=[0,0];for(let i=0;i<z.length;i++){let d0=0,d1=0;for(let j=0;j<dims;j++){d0+=(z[i][j]-cent[0][j])**2;d1+=(z[i][j]-cent[1][j])**2;}const k=d1<d0?1:0;labels[i]=k;counts[k]++;for(let j=0;j<dims;j++)sums[k][j]+=z[i][j];}for(let k=0;k<2;k++)if(counts[k])cent[k]=sums[k].map(v=>v/counts[k]);}
+ const stats=[0,1].map(k=>{const idx=labels.map((v,i)=>v===k?i:-1).filter(i=>i>=0);const avg=j=>idx.reduce((a,i)=>a+f[i][j],0)/Math.max(1,idx.length);return {count:idx.length,brightness:avg(5),sat:avg(3),texture:avg(4)};});
+ const score=s=>s.texture*4+s.brightness*.3;let occupied=score(stats[1])>score(stats[0])?1:0;const gap=Math.abs(score(stats[1])-score(stats[0]));
+ state.grid=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>labels[r*8+c]===occupied));$('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';return gap;
+}
+function buildIntegral(){const w=state.workCanvas.width,h=state.workCanvas.height,d=state.imageData.data,sz=(w+1)*(h+1),sum=[new Float64Array(sz),new Float64Array(sz),new Float64Array(sz)];for(let y=1;y<=h;y++){let row=[0,0,0];for(let x=1;x<=w;x++){const i=((y-1)*w+(x-1))*4,k=y*(w+1)+x,up=(y-1)*(w+1)+x;for(let ch=0;ch<3;ch++){row[ch]+=d[i+ch];sum[ch][k]=sum[ch][up]+row[ch];}}}return {w,h,sum};}
+function rectAvg(I,x,y,rad){x=Math.round(x);y=Math.round(y);const x1=clamp(x-rad,0,I.w-1),x2=clamp(x+rad,0,I.w-1),y1=clamp(y-rad,0,I.h-1),y2=clamp(y+rad,0,I.h-1),W=I.w+1;const area=(x2-x1+1)*(y2-y1+1);return I.sum.map(a=>(a[(y2+1)*W+x2+1]-a[y1*W+x2+1]-a[(y2+1)*W+x1]+a[y1*W+x1])/area);}
+function medianValue(values){values.sort((a,b)=>a-b);const n=values.length;return n%2?values[(n-1)/2]:(values[n/2-1]+values[n/2])/2;}
+function detectPieces(){
+ const I=buildIntegral(),w=I.w,h=I.h,b=state.board,bottom=b.y+b.size,p0=b.size/8*.44;
+ const y0=clamp(Math.round(bottom+h*.02),0,h-1),y1=clamp(Math.round(bottom+h*.23),y0+1,h-1);
+ const samples=[[],[],[]],sampleRGB=[],distSamples=[];
+ for(let y=y0;y<y1;y+=4)for(let x=0;x<w;x+=4){const i=(y*w+x)*4,r=state.imageData.data[i],g=state.imageData.data[i+1],bl=state.imageData.data[i+2];samples[0].push(r);samples[1].push(g);samples[2].push(bl);sampleRGB.push([r,g,bl]);}
+ const base=samples.map(medianValue);
+ for(const q of sampleRGB)distSamples.push(Math.hypot(q[0]-base[0],q[1]-base[1],q[2]-base[2]));
+ const md=medianValue(distSamples),mad=medianValue(distSamples.map(v=>Math.abs(v-md)));
+ const pixelThreshold=clamp(Math.max(24,md+10*mad),20,60),cellThreshold=Math.max(35,pixelThreshold*1.8);
+ const mask=new Uint8Array(w*h),visited=new Uint8Array(w*h),data=state.imageData.data;
+ for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.hypot(data[i]-base[0],data[i+1]-base[1],data[i+2]-base[2])>pixelThreshold)mask[y*w+x]=1;}
+ const minArea=p0*p0*.06,components=[];
+ for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const start=y*w+x;if(!mask[start]||visited[start])continue;const stack=[start];visited[start]=1;let area=0,minX=x,maxX=x,minY=y,maxY=y;
+  while(stack.length){const idx=stack.pop(),cx=idx%w,cy=(idx-cx)/w;area++;if(cx<minX)minX=cx;if(cx>maxX)maxX=cx;if(cy<minY)minY=cy;if(cy>maxY)maxY=cy;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=cx+dx,ny=cy+dy;if(nx<0||nx>=w||ny<y0||ny>=y1)continue;const ni=ny*w+nx;if(mask[ni]&&!visited[ni]){visited[ni]=1;stack.push(ni);}}
+  }
+  if(area>=minArea&&(maxX-minX+1)<p0*5.5&&(maxY-minY+1)<p0*5.5)components.push({minX,maxX,minY,maxY,area});
+ }
+ const pieces=[];
+ for(let slot=0;slot<3;slot++){
+  const left=b.x+slot*b.size/3,right=b.x+(slot+1)*b.size/3;
+  const group=components.filter(q=>{const cx=(q.minX+q.maxX)/2;return cx>=left&&cx<right;});
+  if(!group.length){pieces.push(null);continue;}
+  const minX=Math.min(...group.map(q=>q.minX)),maxX=Math.max(...group.map(q=>q.maxX)),minY=Math.min(...group.map(q=>q.minY)),maxY=Math.max(...group.map(q=>q.maxY));
+  const bw=maxX-minX+1,bh=maxY-minY+1,cols=clamp(Math.round(bw/p0),1,5),rows=clamp(Math.round(bh/p0),1,5);
+  if(bw<p0*.55||bh<p0*.55||bw>p0*5.5||bh>p0*5.5){pieces.push(null);continue;}
+  const pitchX=p0*.65+(bw/cols)*.35,pitchY=p0*.65+(bh/rows)*.35,cells=[];let totalContrast=0;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const cx=minX+pitchX*(c+.5),cy=minY+pitchY*(r+.5),patch=rectAvg(I,cx,cy,Math.max(2,p0*.16));
+   const contrast=Math.hypot(patch[0]-base[0],patch[1]-base[1],patch[2]-base[2]);
+   if(contrast>cellThreshold){cells.push([r,c]);totalContrast+=contrast;}
+  }
+  const piece=normalizePiece({cells,w:cols,h:rows,confidence:totalContrast});
+  pieces.push(piece&&piece.cells.length<=9?piece:null);
+ }
+ state.pieces=pieces;renderPieces();return pieces;
+}
+function renderBoard(){const el=$('boardEditor');el.innerHTML='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const b=document.createElement('button');b.type='button';b.className='cell'+(state.grid[r][c]?' filled':'')+(state.target&&state.target.cells.some(x=>x[0]===r&&x[1]===c)?' target':'');b.setAttribute('aria-label',`Строка ${r+1}, столбец ${c+1}, ${state.grid[r][c]?'занято':'свободно'}`);b.addEventListener('click',()=>{state.grid[r][c]=!state.grid[r][c];state.target=null;$('result').classList.remove('show');renderBoard();drawPreview();});el.appendChild(b);} $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';}
+function normalizePiece(p){if(!p||!p.cells||!p.cells.length)return null;const mr=Math.min(...p.cells.map(x=>x[0])),mc=Math.min(...p.cells.map(x=>x[1]));const cells=p.cells.map(([r,c])=>[r-mr,c-mc]);return {cells,w:Math.max(...cells.map(x=>x[1]))+1,h:Math.max(...cells.map(x=>x[0]))+1,confidence:p.confidence};}
+function togglePiece(i,r,c){let p=state.pieces[i];if(!p)p={cells:[],w:0,h:0};let cells=p.cells.map(x=>x.slice()),idx=cells.findIndex(x=>x[0]===r&&x[1]===c);if(idx>=0)cells.splice(idx,1);else cells.push([r,c]);state.pieces[i]=normalizePiece({...p,cells});state.target=null;$('result').classList.remove('show');renderPieces();}
+function renderPieces(){const wrap=$('pieces');wrap.innerHTML='';state.pieces.forEach((p,i)=>{const card=document.createElement('div');card.className='piece-card';const title=document.createElement('div');title.className='piece-name';title.textContent=names[i];card.appendChild(title);const meta=document.createElement('div');meta.className='piece-meta';meta.textContent=p?`${p.cells.length} клеток`:'не распознана — отметь вручную';card.appendChild(meta);const grid=document.createElement('div');grid.className='piece-grid';for(let r=0;r<5;r++)for(let c=0;c<5;c++){const b=document.createElement('button');b.type='button';b.className='piece-cell'+(p&&p.cells.some(x=>x[0]===r&&x[1]===c)?' on':'');b.setAttribute('aria-label',`${names[i]}: строка ${r+1}, столбец ${c+1}`);b.addEventListener('click',()=>togglePiece(i,r,c));grid.appendChild(b);}card.appendChild(grid);const hint=document.createElement('div');hint.className='piece-edit-note';hint.textContent='касайся клеток';card.appendChild(hint);wrap.appendChild(card);});$('pieceCount').textContent=state.pieces.filter(Boolean).length+' / 3 распознано';$('solveBtn').disabled=!state.pieces.every(p=>p&&p.cells.length>0);}
+function updateFrameControls(){if(!state.board||state.board.corners)return;const b=state.board,W=state.workCanvas.width,H=state.workCanvas.height;$('xRange').value=b.x/W*100;$('yRange').value=b.y/H*100;$('sRange').value=b.size/W*100;['x','y','s'].forEach(k=>$(k+'Out').textContent=Number($(k+'Range').value).toFixed(1)+'%');}
+function refreshAfterFrame(){state.board.corners=null;state.board.homography=null;const gap=classifyBoard();detectPieces();renderBoard();state.target=null;drawPreview();$('result').classList.remove('show');updateFrameControls();setStatus('Поле пересчитано. Проверь сетку и фигуры, особенно если тема игры необычная.',gap<.05?'warn':'ok');}
+function decodeImageFile(file){return new Promise((resolve,reject)=>{let objectUrl=null;const img=new Image();const finish=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};img.onload=()=>{finish();if(!img.naturalWidth||!img.naturalHeight){reject(new Error('Изображение пустое или повреждено'));return;}resolve(img);};img.onerror=()=>{finish();const reader=new FileReader();reader.onload=()=>{const fallback=new Image();fallback.onload=()=>{if(fallback.naturalWidth&&fallback.naturalHeight)resolve(fallback);else reject(new Error('Неверный размер изображения'));};fallback.onerror=()=>reject(new Error('Формат изображения не поддерживается браузером. Для HEIC сохрани копию как JPEG.'));fallback.src=reader.result;};reader.onerror=()=>reject(new Error('Не удалось прочитать выбранный файл'));reader.readAsDataURL(file);};try{objectUrl=URL.createObjectURL(file);img.src=objectUrl;}catch(err){reject(err);}});}
+async function handleImage(file){if(!file)return;const status=$('status');$('previewWrap').classList.add('show');$('preview').width=320;$('preview').height=120;previewCtx.clearRect(0,0,320,120);previewCtx.fillStyle='#d5e5f2';previewCtx.font='16px sans-serif';previewCtx.textAlign='center';previewCtx.fillText('Загружаю изображение…',160,66);setStatus('Фото выбрано. Загружаю и распознаю поле…','warn');try{if(file.size>35*1024*1024)throw new Error('Файл слишком большой (более 35 МБ). Сделай скриншот или уменьши фото.');const img=await decodeImageFile(file);state.image=img;const maxW=560,scale=Math.min(1,maxW/img.naturalWidth);const cw=Math.max(1,Math.round(img.naturalWidth*scale)),ch=Math.max(1,Math.round(img.naturalHeight*scale));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Браузер не смог открыть обработку изображения');ctx.drawImage(img,0,0,cw,ch);state.workCanvas=cv;state.imageData=ctx.getImageData(0,0,cw,ch);state.autoBoard=detectBoard(state.imageData.data,cw,ch);state.board={...state.autoBoard};state.corners=null;state.target=null;state.corners=[];state.grid=Array.from({length:8},()=>Array(8).fill(false));const gap=classifyBoard();const detected=detectPieces();$('imageTools').classList.remove('hidden');$('frameSettings').classList.remove('hidden');$('boardSection').classList.remove('hidden');$('piecesSection').classList.remove('hidden');$('result').classList.remove('show');renderBoard();renderPieces();drawPreview();updateFrameControls();const good=detected.filter(Boolean).length;setStatus(`Изображение загружено. Поле найдено автоматически. Фигур распознано: ${good}/3. Проверь результат.`,good===3?'ok':'warn');}catch(e){console.error('Block Blast image load:',e);setStatus(e&&e.message?e.message:'Не удалось обработать изображение. Попробуй скриншот JPEG или PNG.','err');}}
+// iOS Safari can return from the Photos picker with an input event, a change event,
+// or a focus/pageshow transition. Listen for all supported paths and process once.
+let pickerWasOpened=false, fileIsProcessing=false, lastFileKey='';
+function selectedFileKey(file){return [file.name||'',file.size||0,file.lastModified||0,file.type||''].join('|');}
+function processSelectedFile(){
+  const file=fileInput.files&&fileInput.files[0];
+  if(!file||fileIsProcessing)return;
+  const key=selectedFileKey(file);
+  if(key===lastFileKey)return;
+  lastFileKey=key;fileIsProcessing=true;pickerWasOpened=false;
+  handleImage(file).finally(()=>{
+    fileIsProcessing=false;
+    // Reset after processing so the same photo can be selected again on iOS.
+    try{fileInput.value='';}catch(_e){}
+    window.setTimeout(()=>{if(!fileInput.files||!fileInput.files.length)lastFileKey='';},250);
+  });
+}
+fileInput.addEventListener('click',()=>{pickerWasOpened=true;});
+fileInput.addEventListener('input',processSelectedFile);
+fileInput.addEventListener('change',processSelectedFile);
+fileInput.addEventListener('cancel',()=>{pickerWasOpened=false;setStatus('Выбор фото отменён. Нажми кнопку, чтобы выбрать изображение.','');});
+window.addEventListener('focus',()=>{if(pickerWasOpened)window.setTimeout(processSelectedFile,350);});
+window.addEventListener('pageshow',()=>{if(pickerWasOpened)window.setTimeout(processSelectedFile,350);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pickerWasOpened)window.setTimeout(processSelectedFile,350);});
+// A local HTML preview inside the iOS Files viewer is not a full Safari/PWA session.
+if(location.protocol==='file:')setStatus('Открыт локальный предпросмотр iPhone. Для выбора фото открой веб-версию по ссылке HTTPS, а не предпросмотр файла.','warn');
+$('xRange').addEventListener('input',()=>{const b=state.board;b.x=Number($('xRange').value)/100*state.workCanvas.width;refreshAfterFrame();});$('yRange').addEventListener('input',()=>{state.board.y=Number($('yRange').value)/100*state.workCanvas.height;refreshAfterFrame();});$('sRange').addEventListener('input',()=>{state.board.size=Number($('sRange').value)/100*state.workCanvas.width;refreshAfterFrame();});
+$('resetFrameBtn').addEventListener('click',()=>{if(!state.autoBoard)return;state.board={...state.autoBoard,corners:null,homography:null};state.cornerMode=false;state.corners=[];$('cornerBtn').classList.remove('active');$('cornerHelp').classList.remove('show');refreshAfterFrame();});
+$('cornerBtn').addEventListener('click',()=>{state.cornerMode=!state.cornerMode;state.corners=[];$('cornerBtn').classList.toggle('active',state.cornerMode);$('cornerHelp').classList.toggle('show',state.cornerMode);setStatus(state.cornerMode?'Режим калибровки: поставь 4 точки по углам рамки поля.':'Калибровка отменена.',state.cornerMode?'warn':'');drawPreview();});
+preview.addEventListener('click',ev=>{if(!state.cornerMode)return;const p=getImagePoint(ev);state.corners.push(p);if(state.corners.length===4){const h=homographyFromCorners(state.corners);if(!h){state.corners=[];setStatus('Не получилось построить рамку. Повтори выбор углов.','err');}else{state.board={corners:state.corners.slice(),homography:h,x:Math.min(...state.corners.map(p=>p.x)),y:Math.min(...state.corners.map(p=>p.y)),size:(Math.hypot(state.corners[1].x-state.corners[0].x,state.corners[1].y-state.corners[0].y)+Math.hypot(state.corners[3].x-state.corners[0].x,state.corners[3].y-state.corners[0].y))/2};state.cornerMode=false;$('cornerBtn').classList.remove('active');$('cornerHelp').classList.remove('show');const gap=classifyBoard();detectPieces();renderBoard();renderPieces();state.target=null;drawPreview();$('result').classList.remove('show');setStatus('Перспективная рамка установлена. Проверь распознавание клеток и фигур.',gap<.05?'warn':'ok');}}drawPreview();});
+function clearLines(board){const rows=[],cols=[];for(let r=0;r<8;r++)if(board[r].every(Boolean))rows.push(r);for(let c=0;c<8;c++)if(board.every(row=>row[c]))cols.push(c);const out=cloneGrid(board);for(const r of rows)for(let c=0;c<8;c++)out[r][c]=false;for(const c of cols)for(let r=0;r<8;r++)out[r][c]=false;return {board:out,lines:rows.length+cols.length,rows,cols};}
+function place(board,p,r,c){if(!p||!p.cells.length)return null;for(const [dr,dc] of p.cells){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=8||cc>=8||board[rr][cc])return null;}const next=cloneGrid(board);for(const [dr,dc] of p.cells)next[r+dr][c+dc]=true;return clearLines(next);}
+function quality(board){let seen=new Set(),largest=0,empty=0,two=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(!board[r][c]){empty++;if(r<7&&c<7&&!board[r+1][c]&&!board[r][c+1]&&!board[r+1][c+1])two++;const id=r*8+c;if(seen.has(id))continue;let q=[id],n=0;seen.add(id);while(q.length){const k=q.pop(),rr=Math.floor(k/8),cc=k%8;n++;for(const [nr,nc] of [[rr+1,cc],[rr-1,cc],[rr,cc+1],[rr,cc-1]])if(nr>=0&&nc>=0&&nr<8&&nc<8&&!board[nr][nc]){const z=nr*8+nc;if(!seen.has(z)){seen.add(z);q.push(z);}}}largest=Math.max(largest,n);}return largest*2+two*.45+empty*.12;}
+function solve(){const shapes=state.pieces.map(p=>normalizePiece(p));if(shapes.some(p=>!p||!p.cells.length)){setStatus('Сначала отметь все три фигуры.','warn');return;}const initial=cloneGrid(state.grid);let best=null,nodes=0;const rank=(used,lines,b)=>used*100000+lines*1800+quality(b);function dfs(board,used,path,lines){nodes++;const q=rank(path.length,lines,board);if(!best||q>best.rank)best={rank:q,used:path.length,lines,board,path:path.slice()};if(used.length===3)return;let hadMove=false;for(let pi=0;pi<3;pi++){if(used.includes(pi))continue;const p=shapes[pi];for(let r=0;r<8-p.h+1;r++)for(let c=0;c<8-p.w+1;c++){const out=place(board,p,r,c);if(!out)continue;hadMove=true;dfs(out.board,[...used,pi],[...path,{piece:pi,row:r,col:c,cells:p.cells.map(([dr,dc])=>[r+dr,c+dc]),lines:out.lines,rows:out.rows,cols:out.cols}],lines+out.lines);}}}
+ dfs(initial,[],[],0);state.lastPlan=best.path;state.target=best.path.length?{cells:best.path[0].cells}:null;renderBoard();drawPreview();showResult(best,nodes);}
+function showResult(best,nodes){const el=$('result');el.classList.add('show');const total=best.path.length;let html='';if(!total){html=`<div class="result-top"><div class="result-number">!</div><div><div class="result-main no-move">Подходящих ходов не найдено</div><div class="result-sub">Проверь распознавание поля и фигур.</div></div></div>`;}else{const first=best.path[0],pname=names[first.piece];html=`<div class="result-top"><div class="result-number">1</div><div><div class="result-main">Первый ход: ${pname.toLowerCase()}</div><div class="result-sub">Поставь её в отмеченное зелёным место.</div></div></div><ul class="plan">`;best.path.forEach((m,i)=>{const rr=m.row+1,cc=m.col+1;html+=`<li><span class="num">${i+1}.</span><span><b>${names[m.piece]}</b><br>Верхний левый угол фигуры: строка ${rr}, столбец ${cc}.${m.lines?` Очистится линий: ${m.lines}.`:''}</span></li>`;});html+='</ul>';html+=`<p class="result-note">В найденной последовательности получится поставить ${total} из 3 фигур и очистить ${best.lines} линий. Перебрано ${nodes.toLocaleString('ru-RU')} вариантов. Координаты следующих ходов относятся к полю после предыдущей постановки и очистки линий.</p>`;}el.innerHTML=html;el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+$('solveBtn').addEventListener('click',solve);
+// Clear the input after each selection so the same photo can be selected again on iOS.
+// Service worker intentionally omitted in the hosted single-file build to avoid stale cached UI during testing.
 })();
 </script>
-</body></html>
+</body>
+</html>
