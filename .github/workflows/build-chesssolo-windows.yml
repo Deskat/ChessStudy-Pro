@@ -41,9 +41,8 @@ jobs:
           if (-not $engine) { throw "Stockfish executable was not found in the official archive." }
           Copy-Item $engine.FullName (Join-Path $engineDir "stockfish.exe") -Force
 
-          $networks = Get-ChildItem -Path $extract -Recurse -File -Filter "*.nnue"
-          if (-not $networks) { throw "Stockfish NNUE network files were not found." }
-          foreach ($network in $networks) { Copy-Item $network.FullName $engineDir -Force }
+          # Stockfish 19 universal release embeds its default NNUE network in the executable.
+          # No separate .nnue network file is required for this official binary.
 
           Copy-Item "desktop/STOCKFISH-COPYING.txt" $engineDir -Force
           Copy-Item "desktop/STOCKFISH-NOTICE.txt" $engineDir -Force
