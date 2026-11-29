@@ -1,0 +1,21 @@
+{
+  "name": "deskat-chess-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Windows desktop chess game against one configurable Stockfish opponent",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/prepare-assets.mjs && vite build",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.8.0",
+    "chess.js": "1.4.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.5",
+    "vite": "6.3.5"
+  }
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111a1d">
+  <title>Deskat Chess — игра против Stockfish</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">♞</div>
+        <div class="brand-copy"><strong>DESKAT CHESS</strong><span>Игра против Stockfish</span></div>
+      </div>
+      <div class="top-actions">
+        <div class="engine-state"><span class="engine-dot" id="engineDot"></span><span id="engineState">Запуск движка…</span></div>
+        <button class="icon-button" id="settingsBtn" aria-label="Настройки" title="Настройки">⚙</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="play-area">
+        <div class="board-column">
+          <div class="opponent-strip">
+            <div class="avatar bot-avatar">♟</div>
+            <div class="participant"><strong>Stockfish 19</strong><span id="botSubtitle">Единственный соперник · <b id="botEloBadge">1200</b> Elo</span></div>
+            <div class="clock" id="botClock">10:00</div>
+          </div>
+
+          <div class="board-shell">
+            <div class="board-frame">
+              <div id="board" class="chessboard" role="grid" aria-label="Шахматная доска"></div>
+            </div>
+          </div>
+
+          <div class="player-strip">
+            <div class="avatar player-avatar">♙</div>
+            <div class="participant"><strong>Вы</strong><span id="playerSubtitle">Белые</span></div>
+            <div class="clock" id="playerClock">10:00</div>
+          </div>
+
+          <div class="board-actions">
+            <button class="secondary-button" id="undoBtn" title="Вернуть последний ход и ответ Stockfish">↶ <span>Ход назад</span></button>
+            <button class="secondary-button danger-button" id="resignBtn">Сдаться</button>
+            <button class="secondary-button" id="flipBtn">⇅ <span>Перевернуть доску</span></button>
+          </div>
+        </div>
+
+        <aside class="game-panel">
+          <section class="panel-card opponent-card">
+            <div class="panel-heading"><span class="eyebrow">ВАШ СОПЕРНИК</span><span class="online-dot"></span></div>
+            <div class="bot-profile">
+              <div class="large-bot-avatar">♟</div>
+              <div><h1>Stockfish 19</h1><p>Локальный шахматный движок</p></div>
+            </div>
+            <div class="rating-heading"><label for="eloRange">Рейтинг соперника</label><strong><span id="eloLabel">1200</span><small> Elo</small></strong></div>
+            <input id="eloRange" class="elo-range" type="range" min="0" max="3000" step="10" value="1200">
+            <div class="range-scale"><span>0</span><span>1000</span><span>2000</span><span>3000</span></div>
+            <div class="elo-input-row">
+              <span>Точная настройка</span>
+              <input id="eloNumber" type="number" min="0" max="3000" step="10" value="1200" aria-label="Рейтинг Stockfish">
+            </div>
+            <p class="rating-note">Сила ниже 1320 Elo моделируется дополнительным ослаблением движка. Рейтинг приблизительный.</p>
+          </section>
+
+          <section class="panel-card new-game-card">
+            <div class="panel-heading"><span class="eyebrow">НОВАЯ ПАРТИЯ</span></div>
+            <label class="field-label" for="sideSelect">Ваш цвет</label>
+            <select id="sideSelect" class="field-select">
+              <option value="white">Белые</option>
+              <option value="black">Чёрные</option>
+              <option value="random">Случайный</option>
+            </select>
+            <label class="field-label" for="timeSelect">Контроль времени</label>
+            <select id="timeSelect" class="field-select">
+              <option value="0+0">Без часов</option>
+              <option value="1+0">Пуля · 1+0</option>
+              <option value="3+0">Блиц · 3+0</option>
+              <option value="5+0">Блиц · 5+0</option>
+              <option value="10+0" selected>Рапид · 10+0</option>
+              <option value="15+10">Рапид · 15+10</option>
+              <option value="30+0">Длинная · 30+0</option>
+            </select>
+            <button class="primary-button" id="newGameBtn"><span>▶</span> Начать игру</button>
+            <div class="panel-divider"></div>
+            <div class="game-status-row"><span class="status-pulse"></span><span id="gameStatus">Подключение Stockfish…</span></div>
+          </section>
+
+          <section class="panel-card moves-card">
+            <div class="panel-heading"><span class="eyebrow">ХОДЫ ПАРТИИ</span><span id="moveCounter" class="muted-small">0 ходов</span></div>
+            <div id="moveList" class="move-list"><div class="empty-moves">Сделайте первый ход, чтобы начать партию</div></div>
+            <div class="captured-row"><div class="captured-group"><span class="captured-label">Снято у соперника</span><span id="capturedBot" class="captured-pieces"></span></div><div class="captured-group"><span class="captured-label">Снято у вас</span><span id="capturedPlayer" class="captured-pieces"></span></div></div>
+          </section>
+        </aside>
+      </section>
+      <footer class="footer"><span>Офлайн-партия · Один соперник · Stockfish 19</span><span>Deskat Chess</span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="settingsOverlay" hidden>
+    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-header"><div><span class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</span><h2 id="settingsTitle">Настройки</h2></div><button class="icon-button close-button" id="closeSettings" aria-label="Закрыть">×</button></div>
+      <div class="settings-grid">
+        <div class="settings-section">
+          <h3>Внешний вид</h3>
+          <label class="field-label" for="themeSelect">Цвет доски</label>
+          <select id="themeSelect" class="field-select"><option value="green">Классическая</option><option value="blue">Сине-серая</option><option value="wood">Дерево</option><option value="dark">Тёмная</option></select>
+          <label class="field-label" for="piecesSelect">Фигуры</label>
+          <select id="piecesSelect" class="field-select"><option value="cburnett">Cburnett</option><option value="cburnett-v2">Cburnett V2</option></select>
+          <label class="toggle-row"><span><strong>Координаты</strong><small>Буквы и цифры по краям доски</small></span><input id="coordsToggle" type="checkbox"></label>
+          <label class="toggle-row"><span><strong>Возможные ходы</strong><small>Показывать доступные клетки</small></span><input id="hintsToggle" type="checkbox"></label>
+          <label class="toggle-row"><span><strong>Последний ход</strong><small>Подсвечивать исходную и конечную клетки</small></span><input id="lastMoveToggle" type="checkbox"></label>
+        </div>
+        <div class="settings-section">
+          <h3>Партия</h3>
+          <label class="toggle-row"><span><strong>Звуки ходов</strong><small>Звук передвижения и взятия фигур</small></span><input id="soundToggle" type="checkbox"></label>
+          <label class="toggle-row"><span><strong>Автопревращение в ферзя</strong><small>Не спрашивать фигуру при превращении пешки</small></span><input id="autoQueenToggle" type="checkbox"></label>
+          <label class="toggle-row"><span><strong>Автопереворот доски</strong><small>Повернуть доску под ваш цвет</small></span><input id="flipToggle" type="checkbox"></label>
+          <h3 class="engine-heading">Stockfish</h3>
+          <label class="field-label" for="threadsSelect">Потоки процессора</label>
+          <select id="threadsSelect" class="field-select"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option></select>
+          <label class="field-label" for="hashSelect">Память Hash</label>
+          <select id="hashSelect" class="field-select"><option value="64">64 МБ</option><option value="128">128 МБ</option><option value="256" selected>256 МБ</option><option value="512">512 МБ</option><option value="1024">1024 МБ</option></select>
+        </div>
+      </div>
+      <div class="modal-footer"><span class="muted-small">Настройки сохраняются на этом компьютере</span><button class="primary-button compact-button" id="saveSettingsBtn">Сохранить</button></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="promotionOverlay" hidden>
+    <section class="promotion-modal" role="dialog" aria-modal="true"><h2>Выберите фигуру</h2><p>Во что превратить пешку?</p><div id="promotionChoices" class="promotion-choices"></div></section>
+  </div>
+
+  <div class="modal-backdrop" id="gameOverOverlay" hidden>
+    <section class="gameover-modal" role="dialog" aria-modal="true"><div class="gameover-icon">♛</div><span class="eyebrow">ПАРТИЯ ЗАВЕРШЕНА</span><h2 id="gameOverTitle">Партия окончена</h2><p id="gameOverText"></p><button class="primary-button" id="playAgainBtn">Сыграть ещё раз</button></section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
