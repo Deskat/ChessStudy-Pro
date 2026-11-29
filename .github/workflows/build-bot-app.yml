@@ -43,8 +43,11 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $extract -Force
           $target = Join-Path $env:GITHUB_WORKSPACE "bot-app/stockfish"
           New-Item -ItemType Directory -Force -Path $target | Out-Null
-          $engine = Get-ChildItem -Path $extract -Recurse -File -Filter "*.exe" | Select-Object -First 1
-          if (-not $engine) { throw "Stockfish executable was not found in the official archive." }
+          $engine = Get-ChildItem -Path $extract -Recurse -File -Filter "stockfish-windows-x86-64-universal.exe" | Select-Object -First 1
+          if (-not $engine) {
+            $engine = Get-ChildItem -Path $extract -Recurse -File -Filter "stockfish-windows-x86-64-avx2.exe" | Select-Object -First 1
+          }
+          if (-not $engine) { throw "Compatible x86-64 Stockfish executable was not found in the official archive." }
           Copy-Item -Path $engine.FullName -Destination (Join-Path $target "stockfish.exe") -Force
           Get-ChildItem -Path $extract -Recurse -File -Filter "*.nnue" | ForEach-Object { Copy-Item -Path $_.FullName -Destination $target -Force }
           if (-not (Test-Path (Join-Path $target "stockfish.exe"))) { throw "Stockfish engine copy failed." }
@@ -52,6 +55,41 @@ jobs:
           Copy-Item "desktop/STOCKFISH-NOTICE.txt" (Join-Path $target "NOTICE.txt") -Force
           Get-ChildItem -Path $target -File | Select-Object Name,Length
 
+      - name: Verify Stockfish UCI executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $engine = Join-Path $env:GITHUB_WORKSPACE "bot-app/stockfish/stockfish.exe"
+          if (-not (Test-Path $engine)) { throw "Stockfish executable is missing." }
+          $process = New-Object System.Diagnostics.Process
+          $process.StartInfo.FileName = $engine
+          $process.StartInfo.WorkingDirectory = Split-Path $engine
+          $process.StartInfo.UseShellExecute = $false
+          $process.StartInfo.CreateNoWindow = $true
+          $process.StartInfo.RedirectStandardInput = $true
+          $process.StartInfo.RedirectStandardOutput = $true
+          $process.StartInfo.RedirectStandardError = $true
+          if (-not $process.Start()) { throw "Stockfish process did not start." }
+          $process.StandardInput.WriteLine("uci")
+          $process.StandardInput.Flush()
+          Start-Sleep -Milliseconds 700
+          $process.StandardInput.WriteLine("isready")
+          $process.StandardInput.Flush()
+          Start-Sleep -Milliseconds 300
+          $process.StandardInput.WriteLine("quit")
+          $process.StandardInput.Flush()
+          $process.StandardInput.Close()
+          $stdout = $process.StandardOutput.ReadToEnd()
+          $stderr = $process.StandardError.ReadToEnd()
+          if (-not $process.WaitForExit(15000)) {
+            $process.Kill()
+            throw "Stockfish UCI self-test timed out."
+          }
+          if ($stdout -notmatch "(?m)^uciok$" -or $stdout -notmatch "(?m)^readyok$") {
+            throw "Stockfish UCI self-test failed. stdout: $stdout stderr: $stderr"
+          }
+          Write-Host "Stockfish UCI handshake passed."
+          
       - name: Download Lichess board sound effects
         shell: pwsh
         run: |
