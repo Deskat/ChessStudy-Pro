@@ -283,7 +283,7 @@ public partial class MainWindow : Window
         try
         {
             var enginePath = string.IsNullOrWhiteSpace(_settings.EnginePath)
-                ? Path.Combine(AppContext.BaseDirectory, "Engine", "stockfish.exe")
+                ? System.IO.Path.Combine(AppContext.BaseDirectory, "Engine", "stockfish.exe")
                 : _settings.EnginePath;
             _engine ??= new StockfishEngine(enginePath);
             var legal = _game.GetValidMoves(_game.WhoseTurn).Select(MoveToUci).ToList();
