@@ -238,7 +238,7 @@ function detectPieces(){
  }
  function snapShape(mask,rw,rh,box){
   const cols=clampInt(Math.round(box.width/cs),1,5),rows=clampInt(Math.round(box.height/cs),1,5);
-  const sum=integral(mask,rw,rh),stride=rw+1,fillThreshold=cs*cs*.15;
+  const sum=integral(mask,rw,rh),stride=rw+1,fillThreshold=cs*cs*.25;
   let best=null;
   for(let offY=-Math.round(cs*.5);offY<=Math.round(cs*.5);offY+=step){
    for(let offX=-Math.round(cs*.5);offX<=Math.round(cs*.5);offX+=step){
