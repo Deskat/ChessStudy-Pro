@@ -65,6 +65,7 @@ jobs:
           if (-not (Test-Path (Join-Path $targetEngine "stockfish.exe"))) { throw "Stockfish was not copied to the publish directory." }
 
           # Smoke-test the bundled executable through UCI before packaging.
+          # Every protocol response has a timeout so a broken engine cannot hang CI.
           $enginePath = Join-Path $targetEngine "stockfish.exe"
           $psi = New-Object System.Diagnostics.ProcessStartInfo
           $psi.FileName = $enginePath
@@ -73,14 +74,26 @@ jobs:
           $psi.CreateNoWindow = $true
           $psi.RedirectStandardInput = $true
           $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
           $engineProcess = New-Object System.Diagnostics.Process
           $engineProcess.StartInfo = $psi
           if (-not $engineProcess.Start()) { throw "Stockfish failed to start." }
           try {
+            function Read-UciLine {
+              param([System.Diagnostics.Process]$Process)
+              $readTask = $Process.StandardOutput.ReadLineAsync()
+              if (-not $readTask.Wait([TimeSpan]::FromSeconds(20))) {
+                throw "Timed out waiting for Stockfish UCI output."
+              }
+              return $readTask.Result
+            }
+
             $engineProcess.StandardInput.WriteLine("uci")
             $engineProcess.StandardInput.Flush()
             $uciReady = $false
-            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+            while ($true) {
+              $line = Read-UciLine -Process $engineProcess
+              if ($null -eq $line) { break }
               if ($line -eq "uciok") { $uciReady = $true; break }
             }
             if (-not $uciReady) { throw "Stockfish did not return uciok." }
@@ -88,7 +101,9 @@ jobs:
             $engineProcess.StandardInput.WriteLine("isready")
             $engineProcess.StandardInput.Flush()
             $ready = $false
-            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+            while ($true) {
+              $line = Read-UciLine -Process $engineProcess
+              if ($null -eq $line) { break }
               if ($line -eq "readyok") { $ready = $true; break }
             }
             if (-not $ready) { throw "Stockfish did not return readyok." }
@@ -97,7 +112,9 @@ jobs:
             $engineProcess.StandardInput.WriteLine("go depth 5")
             $engineProcess.StandardInput.Flush()
             $bestMove = $false
-            while ($line = $engineProcess.StandardOutput.ReadLine()) {
+            while ($true) {
+              $line = Read-UciLine -Process $engineProcess
+              if ($null -eq $line) { break }
               if ($line -match '^bestmove [a-h][1-8][a-h][1-8][qrbn]?(?: |$)') { $bestMove = $true; break }
             }
             if (-not $bestMove) { throw "Stockfish did not return a valid bestmove." }
