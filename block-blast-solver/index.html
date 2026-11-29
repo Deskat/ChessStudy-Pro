@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Block Solver">
-<meta name="version" content="2.1">
+<meta name="version" content="2.2">
 <title>Block Blast Solver</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#131e2b;--panel2:#172536;--line:#26394d;--text:#f2f6fb;--muted:#91a4b9;--cyan:#5be0e6;--green:#73e2a2;--yellow:#ffd36b;--red:#ff8c8c}
@@ -79,52 +79,65 @@ function homographyFromCorners(c){const uv=[[0,0],[1,0],[1,1],[0,1]],A=[],B=[];f
 function grayscale(data,w,x,y){const i=(Math.round(y)*w+Math.round(x))*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];}
 function detectBoard(data,w,h){
  let best=null;
- // Block Blast's board occupies roughly 89% of the screenshot width.
- // Restricting the search avoids selecting a smaller inner 7×7 patch.
+ // Search for a complete 8x8 grid. Sampling is clamped so candidates touching
+ // an image edge cannot read undefined pixels and poison the score with NaN.
  const minS=Math.round(w*.865),maxS=Math.round(w*.925),
        ds=Math.max(2,Math.round(w*.0025)),dc=Math.max(2,Math.round(w*.003)),
        dy=Math.max(2,Math.round(h*.002));
+ const grayAt=(x,y)=>grayscale(data,w,clamp(x,0,w-1),clamp(y,0,h-1));
+ function evaluate(x,y,s){
+  if(x<0||y<0||x+s>w||y+s>h)return null;
+  const step=s/8,d=Math.max(1,step*.045),vLines=[],hLines=[];
+  for(let i=1;i<8;i++){
+   const xx=x+i*step;let line=0;
+   for(let j=0;j<8;j++){
+    const yy=y+(j+.5)*step;
+    line+=Math.abs((grayAt(xx-d,yy)+grayAt(xx+d,yy))/2-grayAt(xx,yy));
+   }
+   vLines.push(line/8);
+  }
+  for(let j=1;j<8;j++){
+   const yy=y+j*step;let line=0;
+   for(let i=0;i<8;i++){
+    const xx=x+(i+.5)*step;
+    line+=Math.abs((grayAt(xx,yy-d)+grayAt(xx,yy+d))/2-grayAt(xx,yy));
+   }
+   hLines.push(line/8);
+  }
+  const avg=arr=>arr.reduce((sum,v)=>sum+v,0)/arr.length;
+  let top=0,bottom=0;
+  for(let k=0;k<8;k++){
+   const xx=x+(k+.5)*step;
+   top+=Math.abs(grayAt(xx,y-d)-grayAt(xx,y+d));
+   bottom+=Math.abs(grayAt(xx,y+s-d)-grayAt(xx,y+s+d));
+  }
+  top/=8;bottom/=8;
+  const raw=(avg(vLines)+avg(hLines))*.5+Math.min(Math.min(...vLines),Math.min(...hLines))*.22+(top+bottom)*.16;
+  const cx=x+s/2;
+  const prior=Math.abs(s/w-.895)*95+Math.abs(cx/w-.5)*18+Math.abs(y/h-.22)*1.8;
+  const score=raw-prior;
+  return Number.isFinite(score)?{x,y,size:s,score,raw}:null;
+ }
  for(let s=minS;s<=maxS;s+=ds){
-  const step=s/8,d=Math.max(1,step*.045);
   for(let cx=w*.47;cx<=w*.53;cx+=dc){
-   const x=cx-s/2;if(x<0||x+s>=w)continue;
-   const yMin=Math.max(0,Math.round(h*.001));
-   const yMax=Math.min(Math.round(h*.55),h-s-1);
-   for(let y=yMin;y<=yMax;y+=dy){
-    if(y+s>=h)continue;
-    let vertical=0,horizontal=0,vMin=Infinity,hMin=Infinity;
-    for(let i=1;i<8;i++){
-     const xx=x+i*step;let line=0;
-     for(let j=0;j<8;j++){
-      const yy=y+(j+.5)*step;
-      line+=Math.abs((grayscale(data,w,xx-d,yy)+grayscale(data,w,xx+d,yy))/2-grayscale(data,w,xx,yy));
-     }
-     line/=8;vertical+=line;vMin=Math.min(vMin,line);
-    }
-    for(let j=1;j<8;j++){
-     const yy=y+j*step;let line=0;
-     for(let i=0;i<8;i++){
-      const xx=x+(i+.5)*step;
-      line+=Math.abs((grayscale(data,w,xx,yy-d)+grayscale(data,w,xx,yy+d))/2-grayscale(data,w,xx,yy));
-     }
-     line/=8;horizontal+=line;hMin=Math.min(hMin,line);
-    }
-    vertical/=7;horizontal/=7;
-    let top=0,bottom=0;
-    for(let k=0;k<8;k++){
-     const xx=x+(k+.5)*step;
-     top+=Math.abs(grayscale(data,w,xx,y-d)-grayscale(data,w,xx,y+d));
-     bottom+=Math.abs(grayscale(data,w,xx,y+s-d)-grayscale(data,w,xx,y+s+d));
-    }
-    top/=8;bottom/=8;
-    const raw=(vertical+horizontal)*.5+Math.min(vMin,hMin)*.22+(top+bottom)*.16;
-    const prior=Math.abs(s/w-.895)*95+Math.abs(cx/w-.5)*18+Math.abs(y/h-.22)*1.8;
-    const score=raw-prior;
-    if(!best||score>best.score)best={x,y,size:s,score,raw};
+   const x=cx-s/2;
+   for(let y=0;y<=Math.min(Math.round(h*.55),h-s);y+=dy){
+    const candidate=evaluate(x,y,s);
+    if(candidate&&(!best||candidate.score>best.score))best=candidate;
    }
   }
  }
  if(!best)return{x:w*.05,y:h*.23,size:w*.9,lowConfidence:true};
+ // Refine the coarse 2-pixel search locally to one-pixel precision.
+ const coarse={...best};
+ for(let size=Math.max(minS,coarse.size-2);size<=Math.min(maxS,coarse.size+2);size++){
+  for(let x=Math.max(0,coarse.x-3);x<=Math.min(w-size,coarse.x+3);x++){
+   for(let y=Math.max(0,coarse.y-3);y<=Math.min(Math.round(h*.55),h-size);y++){
+    const candidate=evaluate(x,y,size);
+    if(candidate&&candidate.score>best.score)best=candidate;
+   }
+  }
+ }
  return {...best,lowConfidence:best.raw<3};
 }
 function makeFeature(data,w,h,project,r,c){
@@ -182,7 +195,7 @@ function rectAvg(I,x,y,rad){x=Math.round(x);y=Math.round(y);const x1=clamp(x-rad
 function medianValue(values){values.sort((a,b)=>a-b);const n=values.length;return n%2?values[(n-1)/2]:(values[n/2-1]+values[n/2])/2;}
 function detectPieces(){
  const w=state.workCanvas.width,h=state.workCanvas.height,b=state.board;
- const boardBottom=b.y+b.size,cellSize=b.size/8,cs=cellSize*.43;
+ const boardBottom=b.y+b.size,cellSize=b.size/8,cs=cellSize*.45;
  const trayY0=clamp(Math.round(boardBottom+Math.max(2,h*.006)),0,h-1);
  const trayY1=clamp(Math.round(Math.min(h,boardBottom+Math.max(cs*7,h*.22))),trayY0+1,h);
  const image=state.imageData.data,pieces=[];
