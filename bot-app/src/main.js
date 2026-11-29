@@ -476,7 +476,7 @@ function requestBotMove() {
     await sendEngine("stop");
     await sendEngine("setoption name Threads value " + state.settings.threads);
     await sendEngine("setoption name Hash value " + state.settings.hash);
-    await sendEngine("setoption name MultiPV value 1);
+    await sendEngine("setoption name MultiPV value 1");
     if (state.elo >= 1320) {
       await sendEngine("setoption name UCI_LimitStrength value true");
       await sendEngine("setoption name UCI_Elo value " + state.elo);
