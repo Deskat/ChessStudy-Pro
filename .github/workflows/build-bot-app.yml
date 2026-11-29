@@ -76,15 +76,17 @@ jobs:
           $process.StandardInput.WriteLine("isready")
           $process.StandardInput.Flush()
           Start-Sleep -Milliseconds 300
+          $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+          $stderrTask = $process.StandardError.ReadToEndAsync()
           $process.StandardInput.WriteLine("quit")
           $process.StandardInput.Flush()
           $process.StandardInput.Close()
-          $stdout = $process.StandardOutput.ReadToEnd()
-          $stderr = $process.StandardError.ReadToEnd()
           if (-not $process.WaitForExit(15000)) {
             $process.Kill()
             throw "Stockfish UCI self-test timed out."
           }
+          $stdout = $stdoutTask.GetAwaiter().GetResult()
+          $stderr = $stderrTask.GetAwaiter().GetResult()
           if ($stdout -notmatch "(?m)^uciok$" -or $stdout -notmatch "(?m)^readyok$") {
             throw "Stockfish UCI self-test failed. stdout: $stdout stderr: $stderr"
           }
