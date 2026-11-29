@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Block Solver">
-<meta name="version" content="2.2">
+<meta name="version" content="2.3">
 <title>Block Blast Solver</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#131e2b;--panel2:#172536;--line:#26394d;--text:#f2f6fb;--muted:#91a4b9;--cyan:#5be0e6;--green:#73e2a2;--yellow:#ffd36b;--red:#ff8c8c}
@@ -197,7 +197,7 @@ function detectPieces(){
  const w=state.workCanvas.width,h=state.workCanvas.height,b=state.board;
  const boardBottom=b.y+b.size,cellSize=b.size/8,cs=cellSize*.45;
  const trayY0=clamp(Math.round(boardBottom+Math.max(2,h*.006)),0,h-1);
- const trayY1=clamp(Math.round(Math.min(h,boardBottom+Math.max(cs*7,h*.22))),trayY0+1,h);
+ const trayY1=clamp(Math.round(Math.min(h*.985,boardBottom+Math.max(cs*10,h*.24))),trayY0+1,h);
  const image=state.imageData.data,pieces=[];
  const clampInt=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
  const step=Math.max(2,Math.round(cs/6));
