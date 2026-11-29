@@ -1,0 +1,47 @@
+name: Build native Windows app
+
+on:
+  push:
+    branches: [native-windows-app]
+    paths:
+      - "native-windows/**"
+      - ".github/workflows/native-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Download and verify official Stockfish 19
+        shell: pwsh
+        run: |
+          ./native-windows/scripts/Install-Stockfish.ps1
+          Copy-Item ./desktop/STOCKFISH-COPYING.txt ./native-windows/ChessStudyPro.Native/Stockfish/COPYING.txt
+          Copy-Item ./desktop/STOCKFISH-NOTICE.txt ./native-windows/ChessStudyPro.Native/Stockfish/NOTICE.txt
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish ./native-windows/ChessStudyPro.Native/ChessStudyPro.Native.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ./artifacts/ChessStudyPro
+
+      - name: Package application
+        shell: pwsh
+        run: |
+          Compress-Archive -Path ./artifacts/ChessStudyPro/* -DestinationPath ./artifacts/ChessStudyPro-Windows-x64.zip -Force
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessStudyPro-Windows-x64
+          path: ./artifacts/ChessStudyPro-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
