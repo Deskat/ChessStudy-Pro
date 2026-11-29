@@ -842,27 +842,33 @@ function validateMoveGeometry(from,to,piece,target){
  if(kind==='q'&&!diagonal&&!straight)throw Error('Ферзь ходит по прямой или диагонали.');
  if(!clearPath(fr,fc,tr,tc))throw Error('Путь фигуры закрыт другой фигурой.');
 }
-const chessMoveAudio=new Audio('./sounds/chess-move.mp3');
-const chessCaptureAudio=new Audio('./sounds/chess-capture.mp3');
-chessMoveAudio.preload='auto';chessCaptureAudio.preload='auto';
-chessMoveAudio.volume=0.82;chessCaptureAudio.volume=0.88;
+const CHESSCOM_SOUND_BASE='https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/';
+const chessSoundFiles={
+ self:new Audio(CHESSCOM_SOUND_BASE+'move-self.mp3'),
+ opponent:new Audio(CHESSCOM_SOUND_BASE+'move-opponent.mp3'),
+ capture:new Audio(CHESSCOM_SOUND_BASE+'capture.mp3'),
+ castle:new Audio(CHESSCOM_SOUND_BASE+'castle.mp3'),
+ check:new Audio(CHESSCOM_SOUND_BASE+'move-check.mp3'),
+ promote:new Audio(CHESSCOM_SOUND_BASE+'promote.mp3')
+};
+Object.values(chessSoundFiles).forEach(audio=>{audio.preload='auto';audio.volume=0.85;});
 let chessAudioUnlocked=false;
 function unlockChessAudio(){
  if(chessAudioUnlocked)return;
  chessAudioUnlocked=true;
- for(const audio of [chessMoveAudio,chessCaptureAudio]){
-  try{
-   audio.muted=true;audio.currentTime=0;
-   const started=audio.play();
-   if(started&&typeof started.then==='function'){
-    started.then(()=>{audio.pause();audio.currentTime=0;audio.muted=false;})
-     .catch(()=>{audio.muted=false;chessAudioUnlocked=false;});
-   }else{audio.pause();audio.currentTime=0;audio.muted=false;}
-  }catch(_){audio.muted=false;chessAudioUnlocked=false;}
- }
+ const audio=chessSoundFiles.self;
+ try{
+  audio.muted=true;audio.currentTime=0;
+  const started=audio.play();
+  if(started&&typeof started.then==='function'){
+   started.then(()=>{audio.pause();audio.currentTime=0;audio.muted=false;})
+    .catch(()=>{audio.muted=false;chessAudioUnlocked=false;});
+  }else{audio.pause();audio.currentTime=0;audio.muted=false;}
+ }catch(_){audio.muted=false;chessAudioUnlocked=false;}
 }
-function playChessMoveSound(piece,capturedPiece,promoted){
- const audio=capturedPiece?chessCaptureAudio:chessMoveAudio;
+function playChessMoveSound(piece,capturedPiece,promoted,side,wasCastle,wasCheck){
+ let key=capturedPiece?'capture':(promoted?'promote':(wasCastle?'castle':(wasCheck?'check':(botGameActive&&side!==botHumanSide?'opponent':'self'))));
+ const audio=chessSoundFiles[key]||chessSoundFiles.self;
  try{
   audio.pause();audio.currentTime=0;
   const started=audio.play();if(started&&typeof started.catch==='function')started.catch(()=>{});
@@ -898,7 +904,7 @@ function applyBoardMove(from,to,promo=''){
  const uci=fromSq+toSq+(pawn&&((color==='w'&&Math.floor(to/8)===0)||(color==='b'&&Math.floor(to/8)===7))?(promo||'q').toLowerCase():'');
  redoHistory=[];const entry={uci,fenBefore,fenAfter:toFEN(boardState),side,movedPiece:piece,capturedPiece,from,to,grade:null};entry.moveIndex=moveHistory.length;moveHistory.push(entry);$('fenInput').value=toFEN(boardState);lastBest=null;lastAnimatedMove={from,to};pendingFrom=null;pendingLegalMoves=[];clearArrow();drawBoard();updateMoveHistory();$('playBestBtn').disabled=true;const oldBestLabel=$('moveResult').querySelector('strong');if(oldBestLabel)oldBestLabel.remove();setStatus('Ход '+uci+' записан. Теперь ход '+(boardState.turn==='w'?'белых':'чёрных')+'.','ok');updateGameEndState();
  if(gameEnded&&kingIsInCheck(boardState.board,boardState.turn)){entry.grade='best';setMoveGradeUI('best');}
- playChessMoveSound(piece,capturedPiece,pawn&&((color==='w'&&Math.floor(to/8)===0)||(color==='b'&&Math.floor(to/8)===7)));
+ playChessMoveSound(piece,capturedPiece,pawn&&((color==='w'&&Math.floor(to/8)===0)||(color==='b'&&Math.floor(to/8)===7)),color,entry.san==='O-O'||entry.san==='O-O-O',kingIsInCheck(boardState.board,boardState.turn));
  if(botGameActive){
   if(gameEnded){botGameActive=false;botThinking=false;$('botStopBtn').disabled=true;setBotStatus($('status').textContent||'Партия завершена.','ok');}
   else if(boardState.turn!==botHumanSide)startBotTurn();
