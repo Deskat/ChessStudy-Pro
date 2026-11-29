@@ -76,6 +76,10 @@ jobs:
           $process.StandardInput.WriteLine("isready")
           $process.StandardInput.Flush()
           Start-Sleep -Milliseconds 300
+          $process.StandardInput.WriteLine("position startpos")
+          $process.StandardInput.WriteLine("go movetime 700")
+          $process.StandardInput.Flush()
+          Start-Sleep -Seconds 2
           $stdoutTask = $process.StandardOutput.ReadToEndAsync()
           $stderrTask = $process.StandardError.ReadToEndAsync()
           $process.StandardInput.WriteLine("quit")
@@ -87,10 +91,10 @@ jobs:
           }
           $stdout = $stdoutTask.GetAwaiter().GetResult()
           $stderr = $stderrTask.GetAwaiter().GetResult()
-          if (-not $stdout.Contains("uciok") -or -not $stdout.Contains("readyok")) {
-            throw "Stockfish UCI self-test failed. stdout: $stdout stderr: $stderr"
+          if (-not $stdout.Contains("uciok") -or -not $stdout.Contains("readyok") -or -not $stdout.Contains("bestmove ")) {
+            throw "Stockfish UCI move test failed. stdout: $stdout stderr: $stderr"
           }
-          Write-Host "Stockfish UCI handshake passed."
+          Write-Host "Stockfish UCI handshake and bestmove tests passed."
           
       - name: Download Lichess board sound effects
         shell: pwsh
