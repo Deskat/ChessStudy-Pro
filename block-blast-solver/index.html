@@ -80,9 +80,9 @@ function homographyFromCorners(c){const uv=[[0,0],[1,0],[1,1],[0,1]],A=[],B=[];f
 function grayscale(data,w,x,y){const i=(Math.round(y)*w+Math.round(x))*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];}
 function detectBoard(data,w,h){
  let best=null;
- const minS=Math.round(w*.76),maxS=Math.round(w*.97),
-       ds=Math.max(2,Math.round(w*.006)),dc=Math.max(2,Math.round(w*.006)),
-       dy=Math.max(2,Math.round(h*.003));
+ const minS=Math.round(w*.80),maxS=Math.round(w*.97),
+       ds=Math.max(3,Math.round(w*.008)),dc=Math.max(3,Math.round(w*.010)),
+       dy=Math.max(3,Math.round(h*.006));
  // Board may start near the top in a cropped screenshot or around the middle
  // when the game HUD is visible. Do not anchor the search to one layout.
  for(let s=minS;s<=maxS;s+=ds){
@@ -90,7 +90,7 @@ function detectBoard(data,w,h){
   for(let cx=w*.47;cx<=w*.53;cx+=dc){
    const x=cx-s/2;if(x<0||x+s>=w)continue;
    const yMin=Math.max(0,Math.round(h*.002));
-   const yMax=Math.min(Math.round(h*.58),h-s-1);
+   const yMax=Math.min(Math.round(h*.55),h-s-1);
    for(let y=yMin;y<=yMax;y+=dy){
     if(y+s>=h)continue;
     const vLines=[],hLines=[];
