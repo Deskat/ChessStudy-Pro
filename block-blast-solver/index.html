@@ -184,7 +184,7 @@ function detectPieces(){
  const w=state.workCanvas.width,h=state.workCanvas.height,b=state.board;
  const boardBottom=b.y+b.size,cellSize=b.size/8,cs=cellSize*.43;
  const trayY0=clamp(Math.round(boardBottom+Math.max(2,h*.006)),0,h-1);
- const trayY1=clamp(Math.round(Math.min(h,boardBottom+Math.max(cs*7,h*.30))),trayY0+1,h);
+ const trayY1=clamp(Math.round(Math.min(h,boardBottom+Math.max(cs*7,h*.22))),trayY0+1,h);
  const image=state.imageData.data,pieces=[];
  const clampInt=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
  const step=Math.max(2,Math.round(cs/6));
