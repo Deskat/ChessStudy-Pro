@@ -1,0 +1,76 @@
+name: Build ChessSolo for Windows
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "windows-native/**"
+      - ".github/workflows/build-chesssolo-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Download official Stockfish 19 for Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archive = Join-Path $env:RUNNER_TEMP "stockfish-19-win64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "stockfish-19"
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+
+          $engineDir = Join-Path $env:GITHUB_WORKSPACE "windows-native/ChessSolo/Engine"
+          New-Item -ItemType Directory -Force -Path $engineDir | Out-Null
+          $engine = Get-ChildItem -Path $extract -Recurse -File -Filter "*.exe" | Select-Object -First 1
+          if (-not $engine) { throw "Stockfish executable was not found in the official archive." }
+          Copy-Item $engine.FullName (Join-Path $engineDir "stockfish.exe") -Force
+
+          $networks = Get-ChildItem -Path $extract -Recurse -File -Filter "*.nnue"
+          if (-not $networks) { throw "Stockfish NNUE network files were not found." }
+          foreach ($network in $networks) { Copy-Item $network.FullName $engineDir -Force }
+
+          Copy-Item "desktop/STOCKFISH-COPYING.txt" $engineDir -Force
+          Copy-Item "desktop/STOCKFISH-NOTICE.txt" $engineDir -Force
+          Get-ChildItem $engineDir | Select-Object Name,Length
+
+      - name: Publish self-contained Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $publish = Join-Path $env:RUNNER_TEMP "ChessSolo-publish"
+          dotnet publish "windows-native/ChessSolo/ChessSolo.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $publish
+          if (-not (Test-Path (Join-Path $publish "ChessSolo.exe"))) { throw "ChessSolo.exe was not produced." }
+          if (-not (Test-Path (Join-Path $publish "Engine/stockfish.exe"))) { throw "Stockfish was not copied to the publish directory." }
+
+      - name: Package portable app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $publish = Join-Path $env:RUNNER_TEMP "ChessSolo-publish"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "ChessSolo-Windows-x64.zip"
+          Compress-Archive -Path (Join-Path $publish "*") -DestinationPath $zip -Force
+          Get-Item $zip | Select-Object FullName,Length
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessSolo-Windows-x64
+          path: ChessSolo-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
