@@ -114,12 +114,14 @@ function handleEngineLine(rawLine) {
 }
 
 async function bootEngine() {
+  setStatus("Запуск локального Stockfish 19…");
   state.unlisten.push(await listen("engine-message", (event) => handleEngineLine(event.payload)));
   state.unlisten.push(await listen("engine-error", (event) => {
     const message = String(event.payload || "Неизвестная ошибка движка");
     setStatus("Stockfish: " + message, "error");
   }));
   await invoke("start_engine");
+  setStatus("Проверка связи с Stockfish…");
   await sendAndWait("uci", "uciok");
   await sendAndWait("isready", "readyok");
   state.engineReady = true;
@@ -287,11 +289,22 @@ function updateStatusForTurn() {
   }
 }
 
-function playMoveSound(capture) {
+function playSound(file, volume = 0.65) {
   if (!state.settings.sound) return;
-  const audio = new Audio(capture ? "/sounds/chess-capture.mp3" : "/sounds/chess-move.mp3");
-  audio.volume = 0.65;
+  const audio = new Audio("/sounds/lichess/" + file + ".mp3");
+  audio.volume = volume;
   audio.play().catch(() => {});
+}
+
+function playMoveSound(move) {
+  if (!state.settings.sound) return;
+  if (move.san.includes("+")) {
+    playSound("Check", 0.72);
+  } else if (move.captured) {
+    playSound("Capture", 0.72);
+  } else {
+    playSound("Move", 0.55);
+  }
 }
 
 function recordMove(move) {
@@ -302,7 +315,7 @@ function recordMove(move) {
     const capturedColor = move.color === "w" ? "b" : "w";
     state.captured[move.color].push({ color: capturedColor, type: move.captured });
   }
-  playMoveSound(Boolean(move.captured));
+  playMoveSound(move);
   renderAll();
   if (state.game.isGameOver()) {
     finishFromPosition();
@@ -455,6 +468,7 @@ function finishByTimeout(winner) {
 }
 
 function showGameOver(title, message) {
+  if (!state.finished) playSound("GenericNotify", 0.75);
   state.finished = true;
   state.pendingBot = false;
   $("gameOverTitle").textContent = title;
@@ -468,7 +482,8 @@ function showGameOver(title, message) {
 function requestBotMove() {
   if (state.finished || state.pendingBot || state.game.isGameOver()) return;
   state.pendingBot = true;
-  updateStatusForTurn();
+  if (!state.engineReady) setStatus("Stockfish запускается — ответный ход появится после подключения.");
+  else updateStatusForTurn();
   renderBoard();
   (async () => {
     await state.engineBootPromise;
