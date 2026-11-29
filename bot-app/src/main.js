@@ -556,8 +556,9 @@ function requestBotMove() {
       await sendEngine("setoption name Skill Level value " + Math.max(0, Math.min(19, Math.round(state.elo / 1320 * 19))));
     }
     await sendAndWait("isready", "readyok");
-    if (state.finished || !state.pendingBot) return;
+    if (state.finished || !state.pendingBot || requestedVersion !== state.gameVersion) return;
     await sendEngine("position fen " + state.game.fen());
+    if (state.finished || !state.pendingBot || requestedVersion !== state.gameVersion) return;
     const timeLeft = state.baseSeconds > 0 ? state.remaining[state.botColor] : 0;
     let thinkingMs = 320 + Math.round((state.elo / 3000) * 1450);
     if (timeLeft > 0) thinkingMs = Math.max(150, Math.min(thinkingMs, Math.floor(timeLeft * 1000 / 18)));
