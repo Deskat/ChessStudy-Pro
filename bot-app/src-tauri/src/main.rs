@@ -78,6 +78,10 @@ fn start_engine(app: AppHandle, state: State<'_, EngineState>) -> Result<(), Str
                 }
             }
         }
+        let _ = output_app.emit(
+            "engine-exit",
+            "Вывод Stockfish закрылся. Процесс движка завершился или потерял соединение.",
+        );
     });
 
     let error_app = app.clone();
@@ -101,8 +105,17 @@ fn send_engine_command(command: String, state: State<'_, EngineState>) -> Result
     }
 
     let mut slot = state.0.lock().map_err(|_| "Не удалось получить доступ к движку".to_string())?;
-    let session = slot.as_mut().ok_or_else(|| "Stockfish ещё не запущен".to_string())?;
+    let exited = {
+        let session = slot.as_mut().ok_or_else(|| "Stockfish ещё не запущен".to_string())?;
+        session.child.try_wait()
+            .map_err(|error| format!("Не удалось проверить процесс Stockfish: {error}"))?
+    };
+    if let Some(status) = exited {
+        *slot = None;
+        return Err(format!("Процесс Stockfish уже завершился: {status}"));
+    }
 
+    let session = slot.as_mut().ok_or_else(|| "Stockfish ещё не запущен".to_string())?;
     session.stdin.write_all(command.as_bytes())
         .and_then(|_| session.stdin.write_all(b"\n"))
         .and_then(|_| session.stdin.flush())
