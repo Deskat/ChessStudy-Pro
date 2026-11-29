@@ -12,7 +12,7 @@ public sealed class StockfishEngine : IDisposable
     private Process? _process;
     private Channel<string> _output = Channel.CreateUnbounded<string>();
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private static readonly Regex PerftMove = new(@"^info string ([a-h][1-8][a-h][1-8][qrbn]?):\s*\d+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex PerftMove = new(@"^(?:info string\s+)?([a-h][1-8][a-h][1-8][qrbn]?):\s*\d+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex BestMove = new(@"^bestmove\s+(\S+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex DepthPattern = new(@"\bdepth\s+(\d+)", RegexOptions.Compiled);
     private static readonly Regex CpPattern = new(@"\bscore\s+cp\s+(-?\d+)", RegexOptions.Compiled);
