@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Block Solver">
-<meta name="version" content="1.3">
+<meta name="version" content="1.4">
 <title>Block Blast Solver</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#131e2b;--panel2:#172536;--line:#26394d;--text:#f2f6fb;--muted:#91a4b9;--cyan:#5be0e6;--green:#73e2a2;--yellow:#ffd36b;--red:#ff8c8c}
@@ -27,7 +27,7 @@ header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44
 <body>
 <div class="wrap">
 <header><div class="logo">BB</div><div><div class="brand">BLOCK BLAST SOLVER</div><div class="subbrand">Подбор лучшего хода по изображению</div></div><div class="privacy">● офлайн</div></header>
-<p class="intro">Загрузи скриншот или фотографию игрового поля. Приложение распознает клетки и фигуры, затем переберёт возможные последовательности ходов.</p>
+<p class="intro">Загрузи скриншот или фотографию игрового поля. Приложение автоматически распознает поле и три фигуры, покажет следующий ход. После постановки нажми «Готово», чтобы увидеть следующий.</p>
 <section class="card">
   <div class="section-head"><div class="section-title">1. Изображение игры</div><span class="tag">JPEG · PNG · фото</span></div>
   <label class="upload" id="uploadLabel"><span style="font-size:20px">＋</span> Выбрать фото или скриншот<input id="fileInput" type="file" accept="image/*,.heic,.heif" aria-label="Выбрать фото или скриншот"></label>
@@ -47,12 +47,8 @@ header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44
   <div id="boardEditor" class="board-editor" aria-label="Игровое поле 8 на 8"></div>
   <div class="legend"><span><i class="dot"></i>занято</span><span><i class="dot targetdot"></i>лучший ход</span></div>
 </section>
-<section id="piecesSection" class="card hidden">
-  <div class="section-head"><div><div class="section-title">3. Проверка трёх фигур</div><div class="hint">Нажимай клетки в сетке 5×5, чтобы исправить фигуру</div></div><span id="pieceCount" class="tag">3 фигуры</span></div>
-  <div id="pieces" class="pieces"></div>
-  <div class="piece-edit-note">Фигуры не поворачиваются автоматически. Проверь их перед расчётом.</div>
-</section>
-<button id="solveBtn" class="primary" disabled>Найти лучший ход</button>
+
+<button id="solveBtn" class="primary" disabled>Показать лучший ход</button>
 <section id="result" class="card result"></section>
 <div class="footer">Всё распознавание и расчёт происходят локально. Изображения не загружаются на сервер.</div>
 </div>
@@ -61,8 +57,8 @@ header{display:flex;align-items:center;gap:12px;margin:2px 0 16px}.logo{width:44
 'use strict';
 const $ = id => document.getElementById(id);
 const fileInput=$('fileInput'), preview=$('preview'), previewCtx=preview.getContext('2d',{willReadFrequently:true});
-const state={image:null,sourceCanvas:null,workCanvas:null,imageData:null,board:null,autoBoard:null,grid:Array.from({length:8},()=>Array(8).fill(false)),pieces:[null,null,null],target:null,cornerMode:false,corners:[],lastPlan:null};
-const names=['Фиолетовая','Жёлтая','Зелёная'];
+const state={image:null,sourceCanvas:null,workCanvas:null,imageData:null,board:null,autoBoard:null,grid:Array.from({length:8},()=>Array(8).fill(false)),pieces:[null,null,null],target:null,cornerMode:false,corners:[],lastPlan:null,planPieces:null,planIndex:0,planNodes:0};
+const names=['Первая фигура','Вторая фигура','Третья фигура'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function setStatus(s,type=''){const el=$('status');el.textContent=s;el.className='status '+type;}
 function cloneGrid(g){return g.map(r=>r.slice());}
@@ -105,48 +101,70 @@ function medianValue(values){values.sort((a,b)=>a-b);const n=values.length;retur
 function detectPieces(){
  const I=buildIntegral(),w=I.w,h=I.h,b=state.board,bottom=b.y+b.size,p0=b.size/8*.44;
  const y0=clamp(Math.round(bottom+h*.02),0,h-1),y1=clamp(Math.round(bottom+h*.23),y0+1,h-1);
- const samples=[[],[],[]],sampleRGB=[],distSamples=[];
- for(let y=y0;y<y1;y+=4)for(let x=0;x<w;x+=4){const i=(y*w+x)*4,r=state.imageData.data[i],g=state.imageData.data[i+1],bl=state.imageData.data[i+2];samples[0].push(r);samples[1].push(g);samples[2].push(bl);sampleRGB.push([r,g,bl]);}
+ const samples=[[],[],[]],sampleRGB=[],distSamples=[],data=state.imageData.data;
+ // Use dominant tray background, not one particular piece colour. This supports multicolour themes.
+ for(let y=y0;y<y1;y+=4)for(let x=0;x<w;x+=4){
+  const i=(y*w+x)*4,q=[data[i],data[i+1],data[i+2]];
+  samples[0].push(q[0]);samples[1].push(q[1]);samples[2].push(q[2]);sampleRGB.push(q);
+ }
+ if(!sampleRGB.length){state.pieces=[null,null,null];return state.pieces;}
  const base=samples.map(medianValue);
  for(const q of sampleRGB)distSamples.push(Math.hypot(q[0]-base[0],q[1]-base[1],q[2]-base[2]));
  const md=medianValue(distSamples),mad=medianValue(distSamples.map(v=>Math.abs(v-md)));
- const pixelThreshold=clamp(Math.max(24,md+10*mad),20,60),cellThreshold=Math.max(35,pixelThreshold*1.8);
- const mask=new Uint8Array(w*h),visited=new Uint8Array(w*h),data=state.imageData.data;
- for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.hypot(data[i]-base[0],data[i+1]-base[1],data[i+2]-base[2])>pixelThreshold)mask[y*w+x]=1;}
- const minArea=p0*p0*.06,components=[];
- for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){const start=y*w+x;if(!mask[start]||visited[start])continue;const stack=[start];visited[start]=1;let area=0,minX=x,maxX=x,minY=y,maxY=y;
-  while(stack.length){const idx=stack.pop(),cx=idx%w,cy=(idx-cx)/w;area++;if(cx<minX)minX=cx;if(cx>maxX)maxX=cx;if(cy<minY)minY=cy;if(cy>maxY)maxY=cy;
-   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=cx+dx,ny=cy+dy;if(nx<0||nx>=w||ny<y0||ny>=y1)continue;const ni=ny*w+nx;if(mask[ni]&&!visited[ni]){visited[ni]=1;stack.push(ni);}}
+ const pixelThreshold=clamp(Math.max(18,md+5*mad),18,46);
+ const mask=new Uint8Array(w*h),visited=new Uint8Array(w*h),components=[];
+ for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4;
+  if(Math.hypot(data[i]-base[0],data[i+1]-base[1],data[i+2]-base[2])>pixelThreshold)mask[y*w+x]=1;
+ }
+ const minArea=p0*p0*.025;
+ for(let y=y0;y<y1;y++)for(let x=0;x<w;x++){
+  const start=y*w+x;if(!mask[start]||visited[start])continue;
+  const stack=[start];visited[start]=1;let area=0,minX=x,maxX=x,minY=y,maxY=y;
+  while(stack.length){
+   const idx=stack.pop(),cx=idx%w,cy=(idx-cx)/w;area++;
+   if(cx<minX)minX=cx;if(cx>maxX)maxX=cx;if(cy<minY)minY=cy;if(cy>maxY)maxY=cy;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;const nx=cx+dx,ny=cy+dy;
+    if(nx<0||nx>=w||ny<y0||ny>=y1)continue;
+    const ni=ny*w+nx;if(mask[ni]&&!visited[ni]){visited[ni]=1;stack.push(ni);}
+   }
   }
-  if(area>=minArea&&(maxX-minX+1)<p0*5.5&&(maxY-minY+1)<p0*5.5)components.push({minX,maxX,minY,maxY,area});
+  if(area>=minArea&&(maxX-minX+1)<p0*5.8&&(maxY-minY+1)<p0*5.8)
+   components.push({minX,maxX,minY,maxY,area});
  }
  const pieces=[];
  for(let slot=0;slot<3;slot++){
   const left=b.x+slot*b.size/3,right=b.x+(slot+1)*b.size/3;
   const group=components.filter(q=>{const cx=(q.minX+q.maxX)/2;return cx>=left&&cx<right;});
   if(!group.length){pieces.push(null);continue;}
-  const minX=Math.min(...group.map(q=>q.minX)),maxX=Math.max(...group.map(q=>q.maxX)),minY=Math.min(...group.map(q=>q.minY)),maxY=Math.max(...group.map(q=>q.maxY));
-  const bw=maxX-minX+1,bh=maxY-minY+1,cols=clamp(Math.round(bw/p0),1,5),rows=clamp(Math.round(bh/p0),1,5);
-  if(bw<p0*.55||bh<p0*.55||bw>p0*5.5||bh>p0*5.5){pieces.push(null);continue;}
-  const pitchX=p0*.65+(bw/cols)*.35,pitchY=p0*.65+(bh/rows)*.35,cells=[];let totalContrast=0;
+  const minX=Math.min(...group.map(q=>q.minX)),maxX=Math.max(...group.map(q=>q.maxX));
+  const minY=Math.min(...group.map(q=>q.minY)),maxY=Math.max(...group.map(q=>q.maxY));
+  const bw=maxX-minX+1,bh=maxY-minY+1;
+  if(bw<p0*.55||bh<p0*.55||bw>p0*5.8||bh>p0*5.8){pieces.push(null);continue;}
+  const cols=clamp(Math.round(bw/p0),1,5),rows=clamp(Math.round(bh/p0),1,5);
+  const pitchX=p0*.65+(bw/cols)*.35,pitchY=p0*.65+(bh/rows)*.35,cells=[];
+  const cellThreshold=Math.max(22,pixelThreshold*.9);
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-   const cx=minX+pitchX*(c+.5),cy=minY+pitchY*(r+.5),patch=rectAvg(I,cx,cy,Math.max(2,p0*.16));
+   const cx=minX+pitchX*(c+.5),cy=minY+pitchY*(r+.5);
+   const patch=rectAvg(I,cx,cy,Math.max(1,p0*.12));
    const contrast=Math.hypot(patch[0]-base[0],patch[1]-base[1],patch[2]-base[2]);
-   if(contrast>cellThreshold){cells.push([r,c]);totalContrast+=contrast;}
+   if(contrast>cellThreshold)cells.push([r,c]);
   }
-  const piece=normalizePiece({cells,w:cols,h:rows,confidence:totalContrast});
-  pieces.push(piece&&piece.cells.length<=9?piece:null);
+  const piece=normalizePiece({cells,w:cols,h:rows,confidence:cells.length});
+  pieces.push(piece&&piece.cells.length<=25?piece:null);
  }
- state.pieces=pieces;renderPieces();return pieces;
+ state.pieces=pieces;
+ return pieces;
 }
 function renderBoard(){const el=$('boardEditor');el.innerHTML='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const b=document.createElement('button');b.type='button';b.className='cell'+(state.grid[r][c]?' filled':'')+(state.target&&state.target.cells.some(x=>x[0]===r&&x[1]===c)?' target':'');b.setAttribute('aria-label',`Строка ${r+1}, столбец ${c+1}, ${state.grid[r][c]?'занято':'свободно'}`);b.addEventListener('click',()=>{state.grid[r][c]=!state.grid[r][c];state.target=null;$('result').classList.remove('show');renderBoard();drawPreview();});el.appendChild(b);} $('boardCount').textContent=state.grid.flat().filter(Boolean).length+' / 64';}
 function normalizePiece(p){if(!p||!p.cells||!p.cells.length)return null;const mr=Math.min(...p.cells.map(x=>x[0])),mc=Math.min(...p.cells.map(x=>x[1]));const cells=p.cells.map(([r,c])=>[r-mr,c-mc]);return {cells,w:Math.max(...cells.map(x=>x[1]))+1,h:Math.max(...cells.map(x=>x[0]))+1,confidence:p.confidence};}
 function togglePiece(i,r,c){let p=state.pieces[i];if(!p)p={cells:[],w:0,h:0};let cells=p.cells.map(x=>x.slice()),idx=cells.findIndex(x=>x[0]===r&&x[1]===c);if(idx>=0)cells.splice(idx,1);else cells.push([r,c]);state.pieces[i]=normalizePiece({...p,cells});state.target=null;$('result').classList.remove('show');renderPieces();}
 function renderPieces(){const wrap=$('pieces');wrap.innerHTML='';state.pieces.forEach((p,i)=>{const card=document.createElement('div');card.className='piece-card';const title=document.createElement('div');title.className='piece-name';title.textContent=names[i];card.appendChild(title);const meta=document.createElement('div');meta.className='piece-meta';meta.textContent=p?`${p.cells.length} клеток`:'не распознана — отметь вручную';card.appendChild(meta);const grid=document.createElement('div');grid.className='piece-grid';for(let r=0;r<5;r++)for(let c=0;c<5;c++){const b=document.createElement('button');b.type='button';b.className='piece-cell'+(p&&p.cells.some(x=>x[0]===r&&x[1]===c)?' on':'');b.setAttribute('aria-label',`${names[i]}: строка ${r+1}, столбец ${c+1}`);b.addEventListener('click',()=>togglePiece(i,r,c));grid.appendChild(b);}card.appendChild(grid);const hint=document.createElement('div');hint.className='piece-edit-note';hint.textContent='касайся клеток';card.appendChild(hint);wrap.appendChild(card);});$('pieceCount').textContent=state.pieces.filter(Boolean).length+' / 3 распознано';$('solveBtn').disabled=!state.pieces.every(p=>p&&p.cells.length>0);}
 function updateFrameControls(){if(!state.board||state.board.corners)return;const b=state.board,W=state.workCanvas.width,H=state.workCanvas.height;$('xRange').value=b.x/W*100;$('yRange').value=b.y/H*100;$('sRange').value=b.size/W*100;['x','y','s'].forEach(k=>$(k+'Out').textContent=Number($(k+'Range').value).toFixed(1)+'%');}
-function refreshAfterFrame(){state.board.corners=null;state.board.homography=null;const gap=classifyBoard();detectPieces();renderBoard();state.target=null;drawPreview();$('result').classList.remove('show');updateFrameControls();setStatus('Поле пересчитано. Проверь сетку и фигуры, особенно если тема игры необычная.',gap<.05?'warn':'ok');}
+function refreshAfterFrame(){state.board.corners=null;state.board.homography=null;const gap=classifyBoard();detectPieces();renderBoard();state.target=null;state.lastPlan=null;state.planPieces=null;drawPreview();$('result').classList.remove('show');updateFrameControls();setStatus('Игровое поле обновлено. Нажми «Показать лучший ход».',gap<.05?'warn':'ok');}
 function decodeImageFile(file){return new Promise((resolve,reject)=>{let objectUrl=null;const img=new Image();const finish=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);};img.onload=()=>{finish();if(!img.naturalWidth||!img.naturalHeight){reject(new Error('Изображение пустое или повреждено'));return;}resolve(img);};img.onerror=()=>{finish();const reader=new FileReader();reader.onload=()=>{const fallback=new Image();fallback.onload=()=>{if(fallback.naturalWidth&&fallback.naturalHeight)resolve(fallback);else reject(new Error('Неверный размер изображения'));};fallback.onerror=()=>reject(new Error('Формат изображения не поддерживается браузером. Для HEIC сохрани копию как JPEG.'));fallback.src=reader.result;};reader.onerror=()=>reject(new Error('Не удалось прочитать выбранный файл'));reader.readAsDataURL(file);};try{objectUrl=URL.createObjectURL(file);img.src=objectUrl;}catch(err){reject(err);}});}
-async function handleImage(file){if(!file)return;const status=$('status');$('previewWrap').classList.add('show');$('preview').width=320;$('preview').height=120;previewCtx.clearRect(0,0,320,120);previewCtx.fillStyle='#d5e5f2';previewCtx.font='16px sans-serif';previewCtx.textAlign='center';previewCtx.fillText('Загружаю изображение…',160,66);setStatus('Фото выбрано. Загружаю и распознаю поле…','warn');try{if(file.size>35*1024*1024)throw new Error('Файл слишком большой (более 35 МБ). Сделай скриншот или уменьши фото.');const img=await decodeImageFile(file);state.image=img;const maxW=560,scale=Math.min(1,maxW/img.naturalWidth);const cw=Math.max(1,Math.round(img.naturalWidth*scale)),ch=Math.max(1,Math.round(img.naturalHeight*scale));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Браузер не смог открыть обработку изображения');ctx.drawImage(img,0,0,cw,ch);state.workCanvas=cv;state.imageData=ctx.getImageData(0,0,cw,ch);state.autoBoard=detectBoard(state.imageData.data,cw,ch);state.board={...state.autoBoard};state.corners=null;state.target=null;state.corners=[];state.grid=Array.from({length:8},()=>Array(8).fill(false));const gap=classifyBoard();const detected=detectPieces();$('imageTools').classList.remove('hidden');$('frameSettings').classList.remove('hidden');$('boardSection').classList.remove('hidden');$('piecesSection').classList.remove('hidden');$('result').classList.remove('show');renderBoard();renderPieces();drawPreview();updateFrameControls();const good=detected.filter(Boolean).length;setStatus(`Изображение загружено. Поле найдено автоматически. Фигур распознано: ${good}/3. Проверь результат.`,good===3?'ok':'warn');}catch(e){console.error('Block Blast image load:',e);setStatus(e&&e.message?e.message:'Не удалось обработать изображение. Попробуй скриншот JPEG или PNG.','err');}}
+async function handleImage(file){if(!file)return;const status=$('status');$('previewWrap').classList.add('show');$('preview').width=320;$('preview').height=120;previewCtx.clearRect(0,0,320,120);previewCtx.fillStyle='#d5e5f2';previewCtx.font='16px sans-serif';previewCtx.textAlign='center';previewCtx.fillText('Загружаю изображение…',160,66);setStatus('Фото выбрано. Загружаю и распознаю поле…','warn');try{if(file.size>35*1024*1024)throw new Error('Файл слишком большой (более 35 МБ). Сделай скриншот или уменьши фото.');const img=await decodeImageFile(file);state.image=img;const maxW=560,scale=Math.min(1,maxW/img.naturalWidth);const cw=Math.max(1,Math.round(img.naturalWidth*scale)),ch=Math.max(1,Math.round(img.naturalHeight*scale));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Браузер не смог открыть обработку изображения');ctx.drawImage(img,0,0,cw,ch);state.workCanvas=cv;state.imageData=ctx.getImageData(0,0,cw,ch);state.autoBoard=detectBoard(state.imageData.data,cw,ch);state.board={...state.autoBoard};state.corners=null;state.target=null;state.corners=[];state.grid=Array.from({length:8},()=>Array(8).fill(false));const gap=classifyBoard();const detected=detectPieces();$('imageTools').classList.remove('hidden');$('frameSettings').classList.remove('hidden');$('boardSection').classList.remove('hidden');$('result').classList.remove('show');$('solveBtn').disabled=false;state.lastPlan=null;state.planPieces=null;renderBoard();drawPreview();updateFrameControls();const good=detected.filter(Boolean).length;setStatus(good===3?'Изображение загружено. Поле и три фигуры готовы к анализу.':'Поле найдено. Не все фигуры удалось определить автоматически — попробуй «Авторамка» или другой скриншот.',good===3?'ok':'warn');}catch(e){console.error('Block Blast image load:',e);setStatus(e&&e.message?e.message:'Не удалось обработать изображение. Попробуй скриншот JPEG или PNG.','err');}}
 // iOS Safari can return from the Photos picker with an input event, a change event,
 // or a focus/pageshow transition. Listen for all supported paths and process once.
 let pickerWasOpened=false, fileIsProcessing=false, lastFileKey='';
@@ -176,14 +194,70 @@ if(location.protocol==='file:')setStatus('Открыт локальный пре
 $('xRange').addEventListener('input',()=>{const b=state.board;b.x=Number($('xRange').value)/100*state.workCanvas.width;refreshAfterFrame();});$('yRange').addEventListener('input',()=>{state.board.y=Number($('yRange').value)/100*state.workCanvas.height;refreshAfterFrame();});$('sRange').addEventListener('input',()=>{state.board.size=Number($('sRange').value)/100*state.workCanvas.width;refreshAfterFrame();});
 $('resetFrameBtn').addEventListener('click',()=>{if(!state.autoBoard)return;state.board={...state.autoBoard,corners:null,homography:null};state.cornerMode=false;state.corners=[];$('cornerBtn').classList.remove('active');$('cornerHelp').classList.remove('show');refreshAfterFrame();});
 $('cornerBtn').addEventListener('click',()=>{state.cornerMode=!state.cornerMode;state.corners=[];$('cornerBtn').classList.toggle('active',state.cornerMode);$('cornerHelp').classList.toggle('show',state.cornerMode);setStatus(state.cornerMode?'Режим калибровки: поставь 4 точки по углам рамки поля.':'Калибровка отменена.',state.cornerMode?'warn':'');drawPreview();});
-preview.addEventListener('click',ev=>{if(!state.cornerMode)return;const p=getImagePoint(ev);state.corners.push(p);if(state.corners.length===4){const h=homographyFromCorners(state.corners);if(!h){state.corners=[];setStatus('Не получилось построить рамку. Повтори выбор углов.','err');}else{state.board={corners:state.corners.slice(),homography:h,x:Math.min(...state.corners.map(p=>p.x)),y:Math.min(...state.corners.map(p=>p.y)),size:(Math.hypot(state.corners[1].x-state.corners[0].x,state.corners[1].y-state.corners[0].y)+Math.hypot(state.corners[3].x-state.corners[0].x,state.corners[3].y-state.corners[0].y))/2};state.cornerMode=false;$('cornerBtn').classList.remove('active');$('cornerHelp').classList.remove('show');const gap=classifyBoard();detectPieces();renderBoard();renderPieces();state.target=null;drawPreview();$('result').classList.remove('show');setStatus('Перспективная рамка установлена. Проверь распознавание клеток и фигур.',gap<.05?'warn':'ok');}}drawPreview();});
+preview.addEventListener('click',ev=>{if(!state.cornerMode)return;const p=getImagePoint(ev);state.corners.push(p);if(state.corners.length===4){const h=homographyFromCorners(state.corners);if(!h){state.corners=[];setStatus('Не получилось построить рамку. Повтори выбор углов.','err');}else{state.board={corners:state.corners.slice(),homography:h,x:Math.min(...state.corners.map(p=>p.x)),y:Math.min(...state.corners.map(p=>p.y)),size:(Math.hypot(state.corners[1].x-state.corners[0].x,state.corners[1].y-state.corners[0].y)+Math.hypot(state.corners[3].x-state.corners[0].x,state.corners[3].y-state.corners[0].y))/2};state.cornerMode=false;$('cornerBtn').classList.remove('active');$('cornerHelp').classList.remove('show');const gap=classifyBoard();detectPieces();renderBoard();state.target=null;state.lastPlan=null;state.planPieces=null;drawPreview();$('solveBtn').disabled=false;$('result').classList.remove('show');setStatus('Рамка поля установлена. Нажми «Показать лучший ход».',gap<.05?'warn':'ok');}}drawPreview();});
 function clearLines(board){const rows=[],cols=[];for(let r=0;r<8;r++)if(board[r].every(Boolean))rows.push(r);for(let c=0;c<8;c++)if(board.every(row=>row[c]))cols.push(c);const out=cloneGrid(board);for(const r of rows)for(let c=0;c<8;c++)out[r][c]=false;for(const c of cols)for(let r=0;r<8;r++)out[r][c]=false;return {board:out,lines:rows.length+cols.length,rows,cols};}
 function place(board,p,r,c){if(!p||!p.cells.length)return null;for(const [dr,dc] of p.cells){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=8||cc>=8||board[rr][cc])return null;}const next=cloneGrid(board);for(const [dr,dc] of p.cells)next[r+dr][c+dc]=true;return clearLines(next);}
 function quality(board){let seen=new Set(),largest=0,empty=0,two=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(!board[r][c]){empty++;if(r<7&&c<7&&!board[r+1][c]&&!board[r][c+1]&&!board[r+1][c+1])two++;const id=r*8+c;if(seen.has(id))continue;let q=[id],n=0;seen.add(id);while(q.length){const k=q.pop(),rr=Math.floor(k/8),cc=k%8;n++;for(const [nr,nc] of [[rr+1,cc],[rr-1,cc],[rr,cc+1],[rr,cc-1]])if(nr>=0&&nc>=0&&nr<8&&nc<8&&!board[nr][nc]){const z=nr*8+nc;if(!seen.has(z)){seen.add(z);q.push(z);}}}largest=Math.max(largest,n);}return largest*2+two*.45+empty*.12;}
-function solve(){const shapes=state.pieces.map(p=>normalizePiece(p));if(shapes.some(p=>!p||!p.cells.length)){setStatus('Сначала отметь все три фигуры.','warn');return;}const initial=cloneGrid(state.grid);let best=null,nodes=0;const rank=(used,lines,b)=>used*100000+lines*1800+quality(b);function dfs(board,used,path,lines){nodes++;const q=rank(path.length,lines,board);if(!best||q>best.rank)best={rank:q,used:path.length,lines,board,path:path.slice()};if(used.length===3)return;let hadMove=false;for(let pi=0;pi<3;pi++){if(used.includes(pi))continue;const p=shapes[pi];for(let r=0;r<8-p.h+1;r++)for(let c=0;c<8-p.w+1;c++){const out=place(board,p,r,c);if(!out)continue;hadMove=true;dfs(out.board,[...used,pi],[...path,{piece:pi,row:r,col:c,cells:p.cells.map(([dr,dc])=>[r+dr,c+dc]),lines:out.lines,rows:out.rows,cols:out.cols}],lines+out.lines);}}}
- dfs(initial,[],[],0);state.lastPlan=best.path;state.target=best.path.length?{cells:best.path[0].cells}:null;renderBoard();drawPreview();showResult(best,nodes);}
-function showResult(best,nodes){const el=$('result');el.classList.add('show');const total=best.path.length;let html='';if(!total){html=`<div class="result-top"><div class="result-number">!</div><div><div class="result-main no-move">Подходящих ходов не найдено</div><div class="result-sub">Проверь распознавание поля и фигур.</div></div></div>`;}else{const first=best.path[0],pname=names[first.piece];html=`<div class="result-top"><div class="result-number">1</div><div><div class="result-main">Первый ход: ${pname.toLowerCase()}</div><div class="result-sub">Поставь её в отмеченное зелёным место.</div></div></div><ul class="plan">`;best.path.forEach((m,i)=>{const rr=m.row+1,cc=m.col+1;html+=`<li><span class="num">${i+1}.</span><span><b>${names[m.piece]}</b><br>Верхний левый угол фигуры: строка ${rr}, столбец ${cc}.${m.lines?` Очистится линий: ${m.lines}.`:''}</span></li>`;});html+='</ul>';html+=`<p class="result-note">В найденной последовательности получится поставить ${total} из 3 фигур и очистить ${best.lines} линий. Перебрано ${nodes.toLocaleString('ru-RU')} вариантов. Координаты следующих ходов относятся к полю после предыдущей постановки и очистки линий.</p>`;}el.innerHTML=html;el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function solve(){
+ const shapes=state.pieces.map(p=>normalizePiece(p));
+ if(shapes.some(p=>!p||!p.cells.length)){
+  setStatus('Не удалось автоматически распознать все три фигуры. Сделай скриншот целиком, чтобы все фигуры были видны под полем.','warn');
+  return;
+ }
+ const initial=cloneGrid(state.grid);let best=null,nodes=0;
+ const rank=(used,lines,b)=>used*100000+lines*1800+quality(b);
+ function dfs(board,used,path,lines){
+  nodes++;const q=rank(path.length,lines,board);
+  if(!best||q>best.rank)best={rank:q,used:path.length,lines,board,path:path.slice()};
+  if(used.length===3)return;
+  for(let pi=0;pi<3;pi++){
+   if(used.includes(pi))continue;const p=shapes[pi];
+   for(let r=0;r<=8-p.h;r++)for(let c=0;c<=8-p.w;c++){
+    const out=place(board,p,r,c);if(!out)continue;
+    dfs(out.board,[...used,pi],[...path,{piece:pi,row:r,col:c,cells:p.cells.map(([dr,dc])=>[r+dr,c+dc]),lines:out.lines,rows:out.rows,cols:out.cols}],lines+out.lines);
+   }
+  }
+ }
+ dfs(initial,[],[],0);
+ state.lastPlan=best.path;state.planPieces=shapes;state.planIndex=0;state.planNodes=nodes;
+ state.target=best.path.length?{cells:best.path[0].cells}:null;
+ renderBoard();drawPreview();showResult(best,nodes);
+}
+function showResult(best,nodes){
+ const el=$('result');el.classList.add('show');
+ if(!best.path.length){
+  el.innerHTML='<div class="result-top"><div class="result-number">!</div><div><div class="result-main no-move">Подходящих ходов не найдено</div><div class="result-sub">Проверь распознавание игрового поля и загрузи более свежий скриншот.</div></div></div>';
+  el.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+ }
+ showCurrentMove();
+}
+function showCurrentMove(){
+ const el=$('result'),idx=state.planIndex,move=state.lastPlan&&state.lastPlan[idx];
+ el.classList.add('show');
+ if(!move){
+  state.target=null;renderBoard();drawPreview();
+  el.innerHTML='<div class="result-top"><div class="result-number">✓</div><div><div class="result-main">Все найденные ходы выполнены</div><div class="result-sub">Для продолжения загрузи новый скриншот текущего поля.</div></div></div>';
+  return;
+ }
+ state.target={cells:move.cells};renderBoard();drawPreview();
+ const shape=state.planPieces[move.piece],row=move.row+1,col=move.col+1,cells=shape.cells.length,lines=move.lines||0;
+ el.innerHTML=`<div class="result-top"><div class="result-number">${idx+1}</div><div><div class="result-main">Следующий ход: фигура ${move.piece+1}</div><div class="result-sub">Поставь ${cells} клеток в подсвеченное зелёным место.</div></div></div>
+ <div class="result-note">Верхний левый угол: строка <b>${row}</b>, столбец <b>${col}</b>.${lines? ` После постановки очистится линий: <b>${lines}</b>.`:''}</div>
+ <p class="result-note">Перетащи эту фигуру в игре на зелёные клетки. Когда поставишь её, вернись сюда и нажми кнопку ниже.</p>
+ <button id="confirmMoveBtn" class="primary" type="button">${idx+1<state.lastPlan.length?'Фигуру поставил — следующий ход':'Фигуру поставил — завершить'}</button>
+ <button id="recalculateBtn" class="small-btn" type="button" style="width:100%;margin-top:8px">Пересчитать по новому скриншоту</button>
+ <div class="result-note">Ход ${idx+1} из ${state.lastPlan.length}. Расчёт: ${state.planNodes.toLocaleString('ru-RU')} вариантов.</div>`;
+}
+function advancePlan(){
+ const move=state.lastPlan&&state.lastPlan[state.planIndex];if(!move)return;
+ const shape=state.planPieces[move.piece],out=place(state.grid,shape,move.row,move.col);
+ if(!out){setStatus('Текущее поле не совпадает с рассчитанным. Загрузи новый скриншот и рассчитай ход заново.','warn');return;}
+ state.grid=out.board;state.planIndex++;state.target=null;renderBoard();drawPreview();showCurrentMove();
+ if(state.planIndex>=state.lastPlan.length)setStatus('Все найденные фигуры учтены. Для следующего набора загрузи новый скриншот.','ok');
+}
+
 $('solveBtn').addEventListener('click',solve);
+$('result').addEventListener('click',ev=>{if(ev.target.closest('#confirmMoveBtn'))advancePlan();if(ev.target.closest('#recalculateBtn')){state.lastPlan=null;state.target=null;$('result').classList.remove('show');setStatus('Загрузи новый скриншот текущего поля, чтобы пересчитать ходы.','warn');$('fileInput').click();}});
 // Clear the input after each selection so the same photo can be selected again on iOS.
 // Service worker intentionally omitted in the hosted single-file build to avoid stale cached UI during testing.
 })();
