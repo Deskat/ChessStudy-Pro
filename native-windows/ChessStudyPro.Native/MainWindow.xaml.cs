@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ChessStudyPro.Native.Models;
@@ -512,7 +512,7 @@ public partial class MainWindow : Window
                 }
                 else if (targets.Contains(square) && _settings.ShowLegalMoves)
                 {
-                    content.Children.Add(new Ellipse
+                    content.Children.Add(new System.Windows.Shapes.Ellipse
                     {
                         Width = 15,
                         Height = 15,
