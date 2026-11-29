@@ -1674,7 +1674,7 @@ function renderPvLines(){
 function handleInfo(line){
  if(!activeSearch)return;
  if(activeSearch.kind==='bot-game'){
-  const depth=line.match(/\\bdepth (\\d+)/);if(depth)setBotStatus('Stockfish думает… · глубина '+depth[1],'loading');
+  const depth=line.match(/\bdepth (\d+)/);if(depth)setBotStatus('Stockfish думает… · глубина '+depth[1],'loading');
   return;
  }
  if(activeSearch.kind==='move-review'){
